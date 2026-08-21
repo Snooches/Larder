@@ -1,0 +1,23 @@
+services:
+  larder:
+    build: .
+    image: larder:latest
+    container_name: larder
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      # The app stamps "added on" dates from local time, so the container needs
+      # the right zone or items added late in the evening get yesterday's date.
+      TZ: Europe/Vienna
+    volumes:
+      - larder-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/api/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  larder-data:

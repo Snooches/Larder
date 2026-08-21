@@ -1,0 +1,22 @@
+# Build output
+bin/
+obj/
+publish/
+
+# Local data — the SQLite database lives here in development
+data/
+*.db
+*.db-shm
+*.db-wal
+
+# User-specific
+*.user
+*.suo
+.vs/
+.vscode/
+.idea/
+.claude/
+
+# OS noise
+.DS_Store
+Thumbs.db

@@ -1,0 +1,235 @@
+'use strict';
+
+// Larder i18n — flat dictionary, no build step. English and German only;
+// falls back to English for anything missing so a partial translation never
+// breaks the UI. User-entered data (item names, category names, notes) is
+// never translated — only app chrome and the backend's machine-readable
+// error codes are.
+
+const LOCALE_KEY = 'larder.locale';
+
+const DICT = {
+  en: {
+    'tabs.stock': 'Stock',
+    'tabs.oldest': 'Oldest',
+    'tabs.add': 'Add',
+    'tabs.settings': 'Settings',
+
+    'search.placeholder': 'Search the larder…',
+
+    'empty.nothingStored': 'Nothing stored yet.',
+    'empty.addOnAddTab': 'Add something on the <strong>Add</strong> tab.',
+    'empty.noMatch': 'Nothing matches that search.',
+
+    'oldest.heading': 'Longest in storage',
+
+    'row.addedAgo': 'added {age}',
+    'row.opened': 'opened',
+    'age.today': 'today',
+    'age.yesterday': 'yesterday',
+    'age.daysAgo': '{n} days ago',
+    'age.monthsAgo': '{n} months ago',
+
+    'detail.history': 'History',
+    'detail.notes': 'Notes',
+    'detail.noHistory': 'No movements recorded yet.',
+    'detail.undo': 'Undo last change',
+    'detail.archive': 'Archive item',
+    'detail.confirmArchive': 'Archive this item? Its history is kept.',
+
+    'add.whatIsIt': 'What is it?',
+    'add.namePlaceholder': 'e.g. Goulash',
+    'add.howMuch': 'How much?',
+    'add.unit': 'Unit',
+    'add.category': 'Category',
+    'add.location': 'Location',
+    'add.addedOn': 'Added on',
+    'add.notes': 'Notes (optional)',
+    'add.notesPlaceholder': 'Portion size, recipe, who made it…',
+    'add.submit': 'Add to the larder',
+
+    'status.added': 'Added',
+    'status.removed': 'Taken out',
+    'status.reverted': 'Reverted',
+    'status.archived': 'Archived',
+    'status.saved': 'Saved',
+    'status.deleted': 'Deleted',
+    'status.itemAdded': '{name} added',
+
+    'settings.locations': 'Storage locations',
+    'settings.categories': 'Categories',
+    'settings.units': 'Units',
+    'settings.name': 'Name',
+    'settings.kind': 'Kind',
+    'settings.sortOrder': 'Sort order',
+    'settings.colour': 'Colour',
+    'settings.abbreviation': 'Abbreviation',
+    'settings.stepSize': 'Step size',
+    'settings.allowsPartial': 'Allows partial removal',
+    'settings.items': 'items',
+    'settings.save': 'Save',
+    'settings.delete': 'Delete',
+    'settings.confirmDelete': 'Delete this? This can’t be undone.',
+    'settings.addLocation': 'Add location',
+    'settings.addCategory': 'Add category',
+    'settings.addUnit': 'Add unit',
+
+    'kind.Freezer': 'Freezer',
+    'kind.Pantry': 'Pantry',
+
+    'errors.name_required': 'A name is required.',
+    'errors.quantity_negative': 'Cannot start with a negative quantity.',
+    'errors.category_unknown': 'Unknown category.',
+    'errors.location_unknown': 'Unknown location.',
+    'errors.unit_unknown': 'Unknown unit.',
+    'errors.delta_zero': 'A change of zero does nothing.',
+    'errors.delta_exceeds': 'Only {current} left; cannot remove {requested}.',
+    'errors.location_name_exists': 'A location with that name already exists.',
+    'errors.category_name_exists': 'A category with that name already exists.',
+    'errors.unit_name_exists': 'A unit with that name already exists.',
+    'errors.location_has_items': 'Move or archive the items in this location first.',
+    'errors.category_has_items': 'Move or archive the items in this category first.',
+    'errors.unit_has_items': 'Change the unit on those items first.',
+    'errors.step_size_invalid': 'Step size must be at least 1.',
+    'errors.unit_partial_locked': 'Can’t change this while items use this unit.',
+    'errors.generic': 'Request failed ({status}).',
+  },
+
+  de: {
+    'tabs.stock': 'Vorrat',
+    'tabs.oldest': 'Älteste',
+    'tabs.add': 'Hinzufügen',
+    'tabs.settings': 'Einstellungen',
+
+    'search.placeholder': 'Vorrat durchsuchen…',
+
+    'empty.nothingStored': 'Noch nichts eingelagert.',
+    'empty.addOnAddTab': 'Füge etwas im Tab <strong>Hinzufügen</strong> hinzu.',
+    'empty.noMatch': 'Keine Treffer für diese Suche.',
+
+    'oldest.heading': 'Am längsten eingelagert',
+
+    'row.addedAgo': 'eingelagert {age}',
+    'row.opened': 'angebrochen',
+    'age.today': 'heute',
+    'age.yesterday': 'gestern',
+    'age.daysAgo': 'vor {n} Tagen',
+    'age.monthsAgo': 'vor {n} Monaten',
+
+    'detail.history': 'Verlauf',
+    'detail.notes': 'Notizen',
+    'detail.noHistory': 'Noch keine Bewegungen erfasst.',
+    'detail.undo': 'Letzte Änderung zurücknehmen',
+    'detail.archive': 'Artikel archivieren',
+    'detail.confirmArchive': 'Diesen Artikel archivieren? Der Verlauf bleibt erhalten.',
+
+    'add.whatIsIt': 'Was ist es?',
+    'add.namePlaceholder': 'z. B. Gulasch',
+    'add.howMuch': 'Wie viel?',
+    'add.unit': 'Einheit',
+    'add.category': 'Kategorie',
+    'add.location': 'Lagerort',
+    'add.addedOn': 'Hinzugefügt am',
+    'add.notes': 'Notizen (optional)',
+    'add.notesPlaceholder': 'Portionsgröße, Rezept, wer es gemacht hat…',
+    'add.submit': 'Zum Vorrat hinzufügen',
+
+    'status.added': 'Hinzugefügt',
+    'status.removed': 'Entnommen',
+    'status.reverted': 'Zurückgesetzt',
+    'status.archived': 'Archiviert',
+    'status.saved': 'Gespeichert',
+    'status.deleted': 'Gelöscht',
+    'status.itemAdded': '{name} hinzugefügt',
+
+    'settings.locations': 'Lagerorte',
+    'settings.categories': 'Kategorien',
+    'settings.units': 'Einheiten',
+    'settings.name': 'Name',
+    'settings.kind': 'Art',
+    'settings.sortOrder': 'Reihenfolge',
+    'settings.colour': 'Farbe',
+    'settings.abbreviation': 'Abkürzung',
+    'settings.stepSize': 'Schrittgröße',
+    'settings.allowsPartial': 'Teilentnahme erlauben',
+    'settings.items': 'Artikel',
+    'settings.save': 'Speichern',
+    'settings.delete': 'Löschen',
+    'settings.confirmDelete': 'Wirklich löschen? Das kann nicht rückgängig gemacht werden.',
+    'settings.addLocation': 'Lagerort hinzufügen',
+    'settings.addCategory': 'Kategorie hinzufügen',
+    'settings.addUnit': 'Einheit hinzufügen',
+
+    'kind.Freezer': 'Gefriertruhe',
+    'kind.Pantry': 'Vorratskammer',
+
+    'errors.name_required': 'Ein Name ist erforderlich.',
+    'errors.quantity_negative': 'Die Menge darf nicht negativ sein.',
+    'errors.category_unknown': 'Unbekannte Kategorie.',
+    'errors.location_unknown': 'Unbekannter Lagerort.',
+    'errors.unit_unknown': 'Unbekannte Einheit.',
+    'errors.delta_zero': 'Eine Änderung von null bewirkt nichts.',
+    'errors.delta_exceeds': 'Nur noch {current} übrig; {requested} kann nicht entnommen werden.',
+    'errors.location_name_exists': 'Ein Lagerort mit diesem Namen existiert bereits.',
+    'errors.category_name_exists': 'Eine Kategorie mit diesem Namen existiert bereits.',
+    'errors.unit_name_exists': 'Eine Einheit mit diesem Namen existiert bereits.',
+    'errors.location_has_items': 'Verschiebe oder archiviere zuerst die Artikel an diesem Lagerort.',
+    'errors.category_has_items': 'Verschiebe oder archiviere zuerst die Artikel dieser Kategorie.',
+    'errors.unit_has_items': 'Ändere zuerst die Einheit dieser Artikel.',
+    'errors.step_size_invalid': 'Die Schrittgröße muss mindestens 1 sein.',
+    'errors.unit_partial_locked': 'Das geht nicht, solange Artikel diese Einheit verwenden.',
+    'errors.generic': 'Anfrage fehlgeschlagen ({status}).',
+  },
+};
+
+function detectDefaultLocale() {
+  const saved = localStorage.getItem(LOCALE_KEY);
+  if (saved === 'en' || saved === 'de') return saved;
+  return (navigator.language || '').toLowerCase().startsWith('de') ? 'de' : 'en';
+}
+
+let currentLocale = detectDefaultLocale();
+
+const getLocale = () => currentLocale;
+
+function setLocale(locale) {
+  if (locale !== 'en' && locale !== 'de') return;
+  currentLocale = locale;
+  localStorage.setItem(LOCALE_KEY, locale);
+}
+
+function interpolate(str, params) {
+  if (!params) return str;
+  return str.replace(/\{(\w+)\}/g, (_, k) => (params[k] !== undefined ? params[k] : `{${k}}`));
+}
+
+/** Falls back to English, then to the raw key, so a missing entry never renders blank. */
+function t(key, params) {
+  const entry = DICT[currentLocale]?.[key] ?? DICT.en[key] ?? key;
+  return interpolate(entry, params);
+}
+
+function formatAge(days) {
+  if (days <= 0) return t('age.today');
+  if (days === 1) return t('age.yesterday');
+  if (days < 60) return t('age.daysAgo', { n: days });
+  return t('age.monthsAgo', { n: Math.round(days / 30.44) });
+}
+
+const DATE_LOCALE = { en: 'en-GB', de: 'de-DE' };
+const formatDateTime = (value) => new Date(value).toLocaleString(DATE_LOCALE[currentLocale]);
+
+/** "delta_exceeds:4:99" -> interpolated message; a plain code just looks itself up. */
+function translateErrorCode(code) {
+  const [key, ...params] = String(code).split(':');
+  if (key === 'delta_exceeds') {
+    return t('errors.delta_exceeds', { current: params[0], requested: params[1] });
+  }
+  return t(`errors.${key}`);
+}
+
+/** ASP.NET validation problems arrive as { errors: { field: [code] } }. */
+function translateApiError(data, status) {
+  if (data?.errors) return Object.values(data.errors).flat().map(translateErrorCode).join(' ');
+  return data?.title || t('errors.generic', { status });
+}

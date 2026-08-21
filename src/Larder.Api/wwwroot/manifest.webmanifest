@@ -1,0 +1,10 @@
+{
+  "name": "Larder",
+  "short_name": "Larder",
+  "description": "Pantry and freezer inventory",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0d1520",
+  "theme_color": "#0d1520"
+}

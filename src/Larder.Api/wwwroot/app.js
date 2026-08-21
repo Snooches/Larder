@@ -1,0 +1,525 @@
+'use strict';
+
+// Larder — no build step, no framework. Small enough that plain DOM is
+// clearer than any abstraction, and it means the Docker image needs no Node.
+// Translation helpers (t, formatAge, formatDateTime, translateApiError,
+// getLocale/setLocale) come from i18n.js, loaded before this file.
+
+const state = {
+  view: 'stock',
+  items: [],
+  oldest: [],
+  locations: [],
+  categories: [],
+  units: [],
+  query: '',
+  expandedId: null,
+  history: [],
+};
+
+// ---------------------------------------------------------------- utilities
+
+const $ = (sel) => document.querySelector(sel);
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
+  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function say(msg, isError = false) {
+  const el = $('#status');
+  el.textContent = msg;
+  el.classList.toggle('error', isError);
+  el.classList.toggle('ok', !isError && !!msg);
+  if (msg && !isError) setTimeout(() => { if (el.textContent === msg) el.textContent = ''; }, 2500);
+}
+
+/** Reused in every empty state — the generic brand mark, not tied to a kind. */
+const emptyIcon = '<svg aria-hidden="true"><use href="#mark"/></svg>';
+
+/** One icon per storage kind, shown next to its group heading. */
+const KIND_ICON = { Freezer: 'flake', Pantry: 'wheat' };
+const kindIcon = (kind) => `<svg aria-hidden="true"><use href="#${KIND_ICON[kind] ?? 'wheat'}"/></svg>`;
+const KINDS = ['Freezer', 'Pantry'];
+
+/** "category" pluralizes irregularly; the others don't. Used to build API routes. */
+const CATALOG_ROUTE = { location: 'locations', category: 'categories', unit: 'units' };
+
+async function api(path, options) {
+  const res = await fetch(path, {
+    headers: { 'Content-Type': 'application/json' },
+    ...options,
+  });
+  if (res.status === 204) return null;
+
+  const body = await res.text();
+  const data = body ? JSON.parse(body) : null;
+
+  if (!res.ok) throw new Error(translateApiError(data, res.status));
+  return data;
+}
+
+/**
+ * Grams and millilitres get smart kg/l display; everything else is just
+ * "{qty} {abbr}". For units that allow partial removal, the raw ledger
+ * counts HALVES rather than whole units (see Unit.AllowsPartial on the
+ * backend) — an odd raw value means one container is opened with roughly
+ * half used. Returns { text, hasHalf } so the caller can show a badge for
+ * that opened remainder rather than a bare fraction.
+ */
+function formatQty(rawQty, abbr, allowsPartial) {
+  if (allowsPartial) {
+    const whole = Math.floor(rawQty / 2);
+    return { text: `${whole} ${abbr}`, hasHalf: rawQty % 2 !== 0 };
+  }
+  const a = (abbr || '').toLowerCase();
+  if (a === 'g' && rawQty >= 1000) return { text: `${(rawQty / 1000).toFixed(rawQty % 1000 === 0 ? 0 : 1)} kg`, hasHalf: false };
+  if (a === 'ml' && rawQty >= 1000) return { text: `${(rawQty / 1000).toFixed(rawQty % 1000 === 0 ? 0 : 1)} l`, hasHalf: false };
+  return { text: `${rawQty} ${abbr}`, hasHalf: false };
+}
+
+/** Reads every [data-field] input inside a container into a plain object. */
+function readFields(container) {
+  const out = {};
+  container.querySelectorAll('[data-field]').forEach((el) => {
+    if (el.type === 'checkbox') out[el.dataset.field] = el.checked;
+    else out[el.dataset.field] = el.type === 'number' ? Number(el.value) : el.value;
+  });
+  return out;
+}
+
+// ------------------------------------------------------------------ loading
+
+async function loadCatalog() {
+  [state.locations, state.categories, state.units] = await Promise.all([
+    api('/api/locations'),
+    api('/api/categories'),
+    api('/api/units'),
+  ]);
+}
+
+async function refresh() {
+  try {
+    if (state.view === 'oldest') state.oldest = await api('/api/items/oldest');
+    else state.items = await api('/api/items');
+    render();
+  } catch (err) {
+    say(err.message, true);
+  }
+}
+
+// ----------------------------------------------------------------- rendering
+
+const TAB_LABELS = { stock: 'tabs.stock', oldest: 'tabs.oldest', add: 'tabs.add', settings: 'tabs.settings' };
+
+function renderChrome() {
+  document.querySelectorAll('.tab').forEach((tb) => {
+    tb.textContent = t(TAB_LABELS[tb.dataset.view]);
+    tb.classList.toggle('active', tb.dataset.view === state.view);
+  });
+  document.querySelectorAll('.lang-btn').forEach((lb) =>
+    lb.classList.toggle('active', lb.dataset.locale === getLocale()));
+  document.documentElement.lang = getLocale();
+}
+
+function render() {
+  renderChrome();
+
+  const view = $('#view');
+  if (state.view === 'add') view.innerHTML = renderAdd();
+  else if (state.view === 'oldest') view.innerHTML = renderOldest();
+  else if (state.view === 'settings') view.innerHTML = renderSettings();
+  else view.innerHTML = renderStock();
+}
+
+function itemRow(item) {
+  const id = item.id;
+  const detail = state.expandedId === id ? renderDetail(item) : '';
+
+  // For units that allow partial removal, the ledger counts halves: a '+'
+  // must always land on a whole new unit (2*step), a '-' takes half a step.
+  // Non-partial units are unchanged — both buttons move by the full step.
+  const incStep = item.unitAllowsPartial ? item.unitStepSize * 2 : item.unitStepSize;
+  const decStep = item.unitStepSize;
+
+  const qty = formatQty(item.quantity, item.unitAbbreviation, item.unitAllowsPartial);
+  const openedBadge = qty.hasHalf
+    ? `<span class="qty-opened"><svg aria-hidden="true"><use href="#half"/></svg>${esc(t('row.opened'))}</span>`
+    : '';
+
+  // --cat drives the chip gradient and the lit edge on the card; data-kind
+  // hooks the per-location-kind accent (freezer/fridge/pantry/cellar/other).
+  return `
+    <div class="row" data-kind="${esc(item.locationKind)}" style="--cat:${esc(item.categoryColour)}">
+      <button class="step" data-act="dec" data-id="${id}" data-step="${decStep}"
+              ${item.quantity <= 0 ? 'disabled' : ''} aria-label="-">−</button>
+      <div class="row-main" data-act="expand" data-id="${id}">
+        <div class="row-name">${esc(item.name)}</div>
+        <div class="row-meta">
+          <span class="chip">${esc(item.categoryName)}</span>
+          <span>${esc(t('row.addedAgo', { age: formatAge(item.ageDays) }))}</span>
+        </div>
+      </div>
+      <div class="qty">${esc(qty.text)}${openedBadge}<small>${esc(item.locationName)}</small></div>
+      <button class="step" data-act="inc" data-id="${id}" data-step="${incStep}" aria-label="+">+</button>
+    </div>
+    ${detail}`;
+}
+
+function renderDetail(item) {
+  const rows = state.history.length
+    ? state.history.map((h) => `
+        <div class="hist">
+          <span class="${h.delta < 0 ? 'neg' : 'pos'}">${h.delta > 0 ? '+' : ''}${h.delta}</span>
+          <span class="when">${esc(formatDateTime(h.occurredAt))}</span>
+          <span>${esc(h.note ?? '')}</span>
+        </div>`).join('')
+    : `<div class="hist"><span>${esc(t('detail.noHistory'))}</span></div>`;
+
+  return `
+    <div class="detail">
+      <h4>${esc(t('detail.history'))}</h4>
+      ${rows}
+      ${item.notes ? `<h4 style="margin-top:12px">${esc(t('detail.notes'))}</h4><div>${esc(item.notes)}</div>` : ''}
+      <div class="detail-actions">
+        <button class="small" data-act="undo" data-id="${item.id}">${esc(t('detail.undo'))}</button>
+        <button class="small danger" data-act="archive" data-id="${item.id}">${esc(t('detail.archive'))}</button>
+      </div>
+    </div>`;
+}
+
+function renderStock() {
+  const q = state.query.trim().toLowerCase();
+  const items = q
+    ? state.items.filter((i) =>
+        i.name.toLowerCase().includes(q) || i.categoryName.toLowerCase().includes(q))
+    : state.items;
+
+  const search = `<input class="search" id="q" type="search" placeholder="${esc(t('search.placeholder'))}"
+                    value="${esc(state.query)}" autocomplete="off">`;
+
+  if (!items.length) {
+    return search + `<div class="empty">${emptyIcon}${state.items.length
+      ? esc(t('empty.noMatch'))
+      : `${esc(t('empty.nothingStored'))}<br>${t('empty.addOnAddTab')}`}</div>`;
+  }
+
+  // Group by location, preserving the server's sort order.
+  const groups = [];
+  for (const item of items) {
+    let g = groups.find((x) => x.name === item.locationName);
+    if (!g) groups.push((g = { name: item.locationName, kind: item.locationKind, items: [] }));
+    g.items.push(item);
+  }
+
+  return search + groups.map((g) => `
+    <div class="location-head" data-kind="${esc(g.kind)}">${kindIcon(g.kind)}${esc(g.name)}</div>
+    ${g.items.map(itemRow).join('')}`).join('');
+}
+
+function renderOldest() {
+  if (!state.oldest.length) {
+    return `<div class="empty">${emptyIcon}${esc(t('empty.nothingStored'))}</div>`;
+  }
+  return `<div class="location-head">${esc(t('oldest.heading'))}</div>
+          ${state.oldest.map(itemRow).join('')}`;
+}
+
+function renderAdd() {
+  const cats = state.categories.map((c) =>
+    `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+  const locations = state.locations.map((l) =>
+    `<option value="${l.id}">${esc(l.name)}</option>`).join('');
+  const units = state.units.map((u) =>
+    `<option value="${u.id}">${esc(u.name)} (${esc(u.abbreviation)})</option>`).join('');
+
+  return `
+    <form id="add-form" autocomplete="off">
+      <label for="f-name">${esc(t('add.whatIsIt'))}</label>
+      <input id="f-name" required maxlength="120" placeholder="${esc(t('add.namePlaceholder'))}">
+
+      <div class="grid2">
+        <div>
+          <label for="f-qty">${esc(t('add.howMuch'))}</label>
+          <input id="f-qty" type="number" min="0" step="1" value="1" inputmode="numeric" required>
+        </div>
+        <div>
+          <label for="f-unit">${esc(t('add.unit'))}</label>
+          <select id="f-unit">${units}</select>
+        </div>
+      </div>
+
+      <label for="f-cat">${esc(t('add.category'))}</label>
+      <select id="f-cat">${cats}</select>
+
+      <label for="f-location">${esc(t('add.location'))}</label>
+      <select id="f-location">${locations}</select>
+
+      <label for="f-added">${esc(t('add.addedOn'))}</label>
+      <input id="f-added" type="date" value="${new Date().toLocaleDateString('en-CA')}">
+
+      <label for="f-notes">${esc(t('add.notes'))}</label>
+      <textarea id="f-notes" maxlength="1000" placeholder="${esc(t('add.notesPlaceholder'))}"></textarea>
+
+      <div id="add-error" class="field-error"></div>
+      <button class="primary" type="submit">${esc(t('add.submit'))}</button>
+    </form>`;
+}
+
+// ------------------------------------------------------------- settings ui
+
+function settingsRow(fields, { count, actId, actKind }) {
+  const actions = `
+    <div class="settings-actions">
+      <button class="small accent" data-act="save-${actKind}" data-id="${actId}">${esc(t('settings.save'))}</button>
+      <button class="small danger" data-act="delete-${actKind}" data-id="${actId}">${esc(t('settings.delete'))}</button>
+    </div>`;
+  return `<div class="settings-row">${fields}<span class="settings-count">${count} ${esc(t('settings.items'))}</span>${actions}</div>`;
+}
+
+function kindOptions(selected) {
+  return KINDS.map((k) => `<option value="${k}" ${k === selected ? 'selected' : ''}>${esc(t(`kind.${k}`))}</option>`).join('');
+}
+
+function renderLocationsSection() {
+  const rows = state.locations.map((l) => settingsRow(`
+      <input type="text" data-field="name" value="${esc(l.name)}" maxlength="60">
+      <select data-field="kind">${kindOptions(l.kind)}</select>
+      <input type="number" data-field="sortOrder" value="${l.sortOrder}" step="10">`,
+    { count: l.itemCount, actId: l.id, actKind: 'location' })).join('');
+
+  return `
+    <section class="settings-section">
+      <h3 class="settings-title">${esc(t('settings.locations'))}</h3>
+      ${rows}
+      <form class="settings-add" data-add="location">
+        <input type="text" data-field="name" placeholder="${esc(t('settings.name'))}" maxlength="60" required>
+        <select data-field="kind">${kindOptions('Pantry')}</select>
+        <input type="number" data-field="sortOrder" value="0" step="10">
+        <button class="small accent" type="submit">${esc(t('settings.addLocation'))}</button>
+      </form>
+    </section>`;
+}
+
+function renderCategoriesSection() {
+  const rows = state.categories.map((c) => settingsRow(`
+      <input type="text" data-field="name" value="${esc(c.name)}" maxlength="60">
+      <input type="color" data-field="colourHex" value="${esc(c.colourHex)}">`,
+    { count: c.itemCount, actId: c.id, actKind: 'category' })).join('');
+
+  return `
+    <section class="settings-section">
+      <h3 class="settings-title">${esc(t('settings.categories'))}</h3>
+      ${rows}
+      <form class="settings-add" data-add="category">
+        <input type="text" data-field="name" placeholder="${esc(t('settings.name'))}" maxlength="60" required>
+        <input type="color" data-field="colourHex" value="#5c7a89">
+        <button class="small accent" type="submit">${esc(t('settings.addCategory'))}</button>
+      </form>
+    </section>`;
+}
+
+function partialCheckbox(checked) {
+  return `
+    <label class="partial-toggle">
+      <input type="checkbox" data-field="allowsPartial" ${checked ? 'checked' : ''}>
+      ${esc(t('settings.allowsPartial'))}
+    </label>`;
+}
+
+function renderUnitsSection() {
+  const rows = state.units.map((u) => settingsRow(`
+      <input type="text" data-field="name" value="${esc(u.name)}" maxlength="40">
+      <input type="text" data-field="abbreviation" value="${esc(u.abbreviation)}" maxlength="12">
+      <input type="number" data-field="stepSize" value="${u.stepSize}" min="1">
+      ${partialCheckbox(u.allowsPartial)}`,
+    { count: u.itemCount, actId: u.id, actKind: 'unit' })).join('');
+
+  return `
+    <section class="settings-section">
+      <h3 class="settings-title">${esc(t('settings.units'))}</h3>
+      ${rows}
+      <form class="settings-add" data-add="unit">
+        <input type="text" data-field="name" placeholder="${esc(t('settings.name'))}" maxlength="40" required>
+        <input type="text" data-field="abbreviation" placeholder="${esc(t('settings.abbreviation'))}" maxlength="12" required>
+        <input type="number" data-field="stepSize" value="1" min="1">
+        ${partialCheckbox(false)}
+        <button class="small accent" type="submit">${esc(t('settings.addUnit'))}</button>
+      </form>
+    </section>`;
+}
+
+function renderSettings() {
+  return renderLocationsSection() + renderCategoriesSection() + renderUnitsSection();
+}
+
+async function reloadSettings() {
+  await loadCatalog();
+  render();
+}
+
+// ------------------------------------------------------------------- actions
+
+async function adjust(id, delta) {
+  try {
+    await api(`/api/items/${id}/stock`, {
+      method: 'POST',
+      body: JSON.stringify({ delta, note: null }),
+    });
+    say(delta > 0 ? t('status.added') : t('status.removed'));
+    if (state.expandedId === id) state.history = (await api(`/api/items/${id}`)).history;
+    await refresh();
+  } catch (err) {
+    say(err.message, true);
+  }
+}
+
+async function expand(id) {
+  state.expandedId = state.expandedId === id ? null : id;
+  state.history = [];
+  if (state.expandedId) {
+    try {
+      state.history = (await api(`/api/items/${id}`)).history;
+    } catch (err) {
+      say(err.message, true);
+    }
+  }
+  render();
+}
+
+document.addEventListener('click', async (e) => {
+  const lang = e.target.closest('.lang-btn');
+  if (lang) {
+    setLocale(lang.dataset.locale);
+    render();
+    return;
+  }
+
+  const tab = e.target.closest('.tab');
+  if (tab) {
+    state.view = tab.dataset.view;
+    state.expandedId = null;
+    if (state.view === 'add' || state.view === 'settings') { await loadCatalog(); render(); }
+    else await refresh();
+    return;
+  }
+
+  const btn = e.target.closest('[data-act]');
+  if (!btn) return;
+
+  const act = btn.dataset.act;
+  const id = Number(btn.dataset.id);
+
+  // Settings save/delete — generic across location/category/unit.
+  const settingsMatch = act.match(/^(save|delete)-(location|category|unit)$/);
+  if (settingsMatch) {
+    const [, verb, kind] = settingsMatch;
+    const endpoint = `/api/${CATALOG_ROUTE[kind]}/${id}`;
+    try {
+      if (verb === 'delete') {
+        if (!confirm(t('settings.confirmDelete'))) return;
+        await api(endpoint, { method: 'DELETE' });
+        say(t('status.deleted'));
+      } else {
+        const row = btn.closest('.settings-row');
+        await api(endpoint, { method: 'PATCH', body: JSON.stringify(readFields(row)) });
+        say(t('status.saved'));
+      }
+      await reloadSettings();
+    } catch (err) {
+      say(err.message, true);
+    }
+    return;
+  }
+
+  const step = Number(btn.dataset.step || 1);
+
+  switch (act) {
+    case 'inc': await adjust(id, step); break;
+    case 'dec': await adjust(id, -step); break;
+    case 'expand': await expand(id); break;
+    case 'undo':
+      try {
+        await api(`/api/items/${id}/stock/latest`, { method: 'DELETE' });
+        say(t('status.reverted'));
+        state.history = (await api(`/api/items/${id}`)).history;
+        await refresh();
+      } catch (err) { say(err.message, true); }
+      break;
+    case 'archive':
+      if (!confirm(t('detail.confirmArchive'))) return;
+      try {
+        await api(`/api/items/${id}`, { method: 'DELETE' });
+        state.expandedId = null;
+        say(t('status.archived'));
+        await refresh();
+      } catch (err) { say(err.message, true); }
+      break;
+  }
+});
+
+document.addEventListener('input', (e) => {
+  if (e.target.id !== 'q') return;
+  state.query = e.target.value;
+  // Re-render in place and restore focus/caret, which innerHTML would drop.
+  const pos = e.target.selectionStart;
+  render();
+  const box = $('#q');
+  box.focus();
+  box.setSelectionRange(pos, pos);
+});
+
+document.addEventListener('submit', async (e) => {
+  if (e.target.id === 'add-form') {
+    e.preventDefault();
+
+    const unitId = Number($('#f-unit').value);
+    const unit = state.units.find((u) => u.id === unitId);
+    // The form asks "how many whole units do you have" — the ledger for a
+    // partial-allowing unit counts halves, so a starting count of whole,
+    // sealed units doubles before it hits the wire.
+    const enteredQty = Number($('#f-qty').value);
+    const initialQuantity = unit?.allowsPartial ? enteredQty * 2 : enteredQty;
+
+    const payload = {
+      name: $('#f-name').value,
+      categoryId: Number($('#f-cat').value),
+      locationId: Number($('#f-location').value),
+      unitId,
+      initialQuantity,
+      addedOn: $('#f-added').value || null,
+      notes: $('#f-notes').value || null,
+    };
+
+    try {
+      await api('/api/items', { method: 'POST', body: JSON.stringify(payload) });
+      say(t('status.itemAdded', { name: payload.name }));
+      state.view = 'stock';
+      await refresh();
+    } catch (err) {
+      $('#add-error').textContent = err.message;
+    }
+    return;
+  }
+
+  if (e.target.classList.contains('settings-add')) {
+    e.preventDefault();
+    const kind = e.target.dataset.add; // location | category | unit
+    try {
+      await api(`/api/${CATALOG_ROUTE[kind]}`, { method: 'POST', body: JSON.stringify(readFields(e.target)) });
+      say(t('status.added'));
+      await reloadSettings();
+    } catch (err) {
+      say(err.message, true);
+    }
+  }
+});
+
+// --------------------------------------------------------------------- start
+
+(async function start() {
+  try {
+    await loadCatalog();
+    await refresh();
+  } catch (err) {
+    say(err.message, true);
+  }
+})();

@@ -1,0 +1,370 @@
+/* Larder — dark wood-and-stone theme, textured, colour-coded by storage kind.
+   Used standing in front of a shelf or freezer, often at night, with cold or
+   busy hands: hence the dark palette and oversized tap targets. The base
+   chrome reads as a dim cellar of wooden crates and shelving — warm browns
+   and tans, not ice — while each storage kind still gets its own accent
+   (freezer stays icy blue on purpose: it's the one place that's actually
+   cold, and it now reads as a deliberate contrast against the warm base
+   rather than the theme itself). Texture comes from layered CSS gradients
+   and one inline SVG grain, so there are no image assets to ship. */
+
+:root {
+  --abyss:    #120e0a;
+  --deep:     #1c150e;
+  --surface:  rgba(64, 50, 38, 0.72);
+  --surface-2:rgba(76, 60, 45, 0.78);
+  --hairline:    rgba(216, 180, 138, 0.16);
+  --hairline-hi: rgba(232, 202, 162, 0.34);
+
+  --text:     #f2e8da;
+  --muted:    #b3a08a;
+  --accent:   #c9915a;
+  --accent-2: #e8bd82;
+  --mint:     #8fbf6f;
+  --danger:   #d9614a;
+  --warn:     #e2a33f;
+
+  /* One accent per storage kind — used on group headings and as a faint
+     corner glow on each row, so location reads as colour, not just text.
+     Freezer keeps its icy blue deliberately: it's the one place that's
+     actually cold, and it reads as contrast against the warm pantry tone. */
+  --kind-freezer: #5cc8ff;
+  --kind-pantry:  #d9a25c;
+
+  --tap: 48px;
+  --radius: 14px;
+  --shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--text);
+  font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  padding-bottom: calc(78px + env(safe-area-inset-bottom));
+  -webkit-text-size-adjust: 100%;
+
+  /* A couple of warm lamp-glow corners over a near-black walnut base, with
+     one cool undertone kept low so the freezer/fridge accents still have
+     something to contrast against. Plus a fine grain so flat areas don't
+     band on cheap phone screens — doubles as a faint wood-grain texture. */
+  background:
+    radial-gradient(1000px 600px at 8% -8%,   rgba(196, 148, 92, 0.20), transparent 60%),
+    radial-gradient(900px  560px at 96% 4%,    rgba(140, 108, 78, 0.16), transparent 62%),
+    radial-gradient(950px  640px at 100% 68%,  rgba(94, 104, 112, 0.10), transparent 60%),
+    radial-gradient(1000px 700px at 40% 108%,  rgba(58, 46, 34, 0.22), transparent 65%),
+    linear-gradient(180deg, var(--deep), var(--abyss));
+  background-attachment: fixed;
+}
+
+/* Grain overlay. Pointer-events off so it never eats a tap. */
+body::before {
+  content: "";
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  opacity: 0.16; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+body > * { position: relative; z-index: 1; }
+
+/* ---------------------------------------------------------------- chrome */
+
+.topbar {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 14px 16px;
+  background: linear-gradient(180deg, rgba(40, 31, 22, 0.92), rgba(28, 21, 15, 0.8));
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  border-bottom: 1px solid var(--hairline);
+  box-shadow: 0 1px 0 var(--hairline-hi) inset, 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+
+.brand { display: flex; align-items: center; gap: 9px; }
+.brand h1 {
+  margin: 0; font-size: 20px; font-weight: 700; letter-spacing: .4px;
+  background: linear-gradient(100deg, #ffffff 8%, var(--kind-pantry) 50%, var(--accent-2) 92%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.brand svg { width: 22px; height: 22px; flex: none; color: var(--accent); filter: drop-shadow(0 0 6px rgba(201, 145, 90, .55)); }
+
+.topbar-right { display: flex; align-items: center; gap: 12px; }
+
+.status { font-size: 13px; color: var(--muted); min-height: 18px; text-align: right; }
+.status.error { color: var(--danger); }
+.status.ok { color: var(--mint); }
+
+.lang-toggle {
+  display: flex; gap: 2px; flex: none;
+  background: rgba(255, 255, 255, .04); border: 1px solid var(--hairline);
+  border-radius: 999px; padding: 3px;
+}
+.lang-btn {
+  border: 0; background: none; cursor: pointer;
+  font-size: 17px; line-height: 1; padding: 4px 7px; border-radius: 999px;
+  opacity: .4; filter: grayscale(.7);
+  transition: opacity .15s ease, filter .15s ease, background .15s ease;
+}
+.lang-btn.active {
+  opacity: 1; filter: none;
+  background: rgba(255, 255, 255, .09);
+  box-shadow: 0 0 0 1px var(--hairline-hi) inset;
+}
+
+main { padding: 16px; max-width: 720px; margin: 0 auto; }
+
+.tabs {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+  display: flex;
+  background: linear-gradient(180deg, rgba(36, 27, 19, 0.85), rgba(20, 15, 10, 0.96));
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  border-top: 1px solid var(--hairline);
+  box-shadow: 0 -1px 0 var(--hairline-hi) inset, 0 -8px 24px rgba(0, 0, 0, .4);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.tab {
+  flex: 1; min-height: 62px; border: 0; background: none;
+  color: var(--muted); font-size: 15px; font-weight: 600;
+  cursor: pointer; position: relative; transition: color .18s ease;
+}
+.tab.active { color: var(--accent-2); }
+.tab.active::before {
+  content: ""; position: absolute; top: 0; left: 22%; right: 22%; height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  box-shadow: 0 0 12px var(--accent);
+}
+
+/* ----------------------------------------------------------- storage kind */
+/* Shared by .location-head and .row via the same data-kind attribute, so a
+   freezer basket and a pantry shelf are visually distinct without either
+   competing with the per-item category colour. */
+
+[data-kind] { --kind: var(--kind-pantry); }
+[data-kind="Freezer"] { --kind: var(--kind-freezer); }
+[data-kind="Pantry"]  { --kind: var(--kind-pantry); }
+
+/* ----------------------------------------------------------------- lists */
+
+.location-head {
+  display: flex; align-items: center; gap: 8px;
+  margin: 26px 0 10px; font-size: 12px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 1.2px; color: var(--muted);
+}
+.location-head:first-child { margin-top: 4px; }
+.location-head svg {
+  width: 15px; height: 15px; flex: none; color: var(--kind);
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--kind) 65%, transparent));
+}
+.location-head::after {
+  content: ""; flex: 1; height: 1px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--kind) 55%, var(--hairline-hi)), transparent);
+}
+
+.row {
+  --cat: var(--accent);
+  position: relative; overflow: hidden;
+  display: flex; align-items: center; gap: 10px;
+  padding: 11px 13px 11px 16px; margin-bottom: 9px;
+  border-radius: var(--radius);
+  border: 1px solid var(--hairline);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.05), transparent 45%),
+    var(--surface);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: var(--shadow), 0 1px 0 var(--hairline-hi) inset;
+}
+
+/* Category colour as a lit left edge — what it is. */
+.row::before {
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+  background: linear-gradient(180deg, var(--cat), transparent 130%);
+  box-shadow: 0 0 12px -1px var(--cat);
+}
+
+/* Storage kind as a faint corner glow — where it lives. Two independent,
+   non-competing colour cues on the same card. */
+.row::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: var(--radius);
+  background: radial-gradient(120% 100% at 100% 0%, color-mix(in srgb, var(--kind) 13%, transparent), transparent 55%);
+}
+
+.row-main { flex: 1; min-width: 0; cursor: pointer; }
+.row-name { font-weight: 600; letter-spacing: .1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row-meta { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 7px; margin-top: 4px; flex-wrap: wrap; }
+
+.chip {
+  display: inline-block; padding: 2px 9px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 650; color: #fff; white-space: nowrap;
+  background: linear-gradient(160deg, var(--cat), color-mix(in srgb, var(--cat) 62%, #0d0906));
+  border: 1px solid rgba(255, 255, 255, .18);
+  box-shadow: 0 2px 8px -2px var(--cat), 0 1px 0 rgba(255, 255, 255, .22) inset;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .4);
+}
+
+.qty { min-width: 74px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; letter-spacing: .2px; }
+.qty small { display: block; font-size: 10.5px; color: var(--muted); font-weight: 500; letter-spacing: .3px; margin-top: 2px; }
+
+/* A container sitting opened with roughly half its contents left. */
+.qty-opened {
+  display: flex; align-items: center; justify-content: flex-end; gap: 3px;
+  font-size: 10.5px; font-weight: 650; color: var(--warn);
+  margin-top: 2px; letter-spacing: .2px;
+}
+.qty-opened svg { width: 11px; height: 11px; flex: none; }
+
+.step {
+  width: var(--tap); height: var(--tap); flex: none;
+  display: grid; place-items: center;
+  border-radius: 12px; border: 1px solid var(--hairline);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, .02));
+  color: var(--text); font-size: 25px; line-height: 1; cursor: pointer;
+  box-shadow: 0 1px 0 var(--hairline-hi) inset;
+  transition: transform .1s ease, background .15s ease;
+}
+.step:active {
+  transform: scale(.94);
+  background: linear-gradient(180deg, var(--accent-2), var(--accent));
+  color: #241a0f;
+}
+.step:disabled { opacity: .28; cursor: default; }
+
+/* ---------------------------------------------------------------- detail */
+
+.detail {
+  border-radius: var(--radius); padding: 13px; margin: -5px 0 11px;
+  border: 1px solid var(--hairline);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .045), transparent 40%), var(--surface-2);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  box-shadow: var(--shadow);
+}
+.detail h4 {
+  margin: 0 0 9px; font-size: 11.5px; color: var(--muted);
+  text-transform: uppercase; letter-spacing: 1.1px;
+}
+.hist {
+  font-size: 13.5px; display: flex; justify-content: space-between; gap: 10px;
+  padding: 6px 0; border-bottom: 1px solid rgba(216, 180, 138, .10);
+}
+.hist:last-child { border-bottom: 0; }
+.hist .neg { color: var(--warn); font-weight: 700; font-variant-numeric: tabular-nums; }
+.hist .pos { color: var(--mint); font-weight: 700; font-variant-numeric: tabular-nums; }
+.hist .when { color: var(--muted); }
+.detail-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 13px; }
+
+/* --------------------------------------------------------- forms & buttons */
+
+label { display: block; margin: 15px 0 6px; font-size: 13px; color: var(--muted); font-weight: 650; letter-spacing: .3px; }
+
+input, select, textarea {
+  width: 100%; min-height: var(--tap); padding: 11px 13px;
+  color: var(--text); font: inherit;
+  background: rgba(26, 19, 13, .6);
+  border: 1px solid var(--hairline); border-radius: 12px;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .05) inset;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+input:focus, select:focus, textarea:focus {
+  outline: none; border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(201, 145, 90, .22);
+}
+textarea { min-height: 82px; resize: vertical; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+button.primary {
+  width: 100%; min-height: 54px; margin-top: 22px;
+  position: relative; overflow: hidden;
+  background: linear-gradient(135deg, var(--accent-2), var(--accent) 55%, #a8672e);
+  color: #241a0f; border: 0; border-radius: 14px;
+  font-size: 16px; font-weight: 750; letter-spacing: .2px; cursor: pointer;
+  box-shadow: 0 8px 22px -6px rgba(201, 145, 90, .5), 0 1px 0 rgba(255, 255, 255, .5) inset;
+}
+/* A slow sheen, like light catching varnished wood. */
+button.primary::after {
+  content: ""; position: absolute; top: 0; bottom: 0; width: 45%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .45), transparent);
+  animation: sheen 4.5s ease-in-out infinite;
+}
+@keyframes sheen {
+  0%, 65% { left: -50%; }
+  100%    { left: 115%; }
+}
+button.primary:active { transform: translateY(1px); }
+
+button.small {
+  min-height: 42px; padding: 0 15px; border-radius: 11px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .02));
+  color: var(--text); border: 1px solid var(--hairline);
+  font-size: 14px; font-weight: 600; cursor: pointer;
+}
+button.small.danger { color: var(--danger); border-color: rgba(217, 97, 74, .45); }
+button.small.accent { color: var(--accent-2); border-color: color-mix(in srgb, var(--accent) 55%, var(--hairline)); }
+
+.search { margin-bottom: 10px; }
+
+/* -------------------------------------------------------------- settings */
+
+.settings-section { margin-bottom: 30px; }
+.settings-title {
+  margin: 0 0 10px; font-size: 12px; font-weight: 700; color: var(--muted);
+  text-transform: uppercase; letter-spacing: 1.2px;
+}
+
+.settings-row, .settings-add {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 9px 11px; margin-bottom: 8px;
+  border-radius: var(--radius); border: 1px solid var(--hairline);
+  background: var(--surface);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+.settings-add { border-style: dashed; border-color: var(--hairline-hi); background: transparent; }
+
+.settings-row input, .settings-row select,
+.settings-add input, .settings-add select {
+  width: auto; flex: 1 1 110px; min-width: 80px; min-height: 40px;
+  padding: 7px 10px; font-size: 14px;
+}
+.settings-row input[type="number"], .settings-add input[type="number"] {
+  flex: 0 1 64px; text-align: right;
+}
+.settings-row input[type="color"], .settings-add input[type="color"] {
+  flex: 0 0 42px; width: 42px; height: 38px; padding: 2px; min-height: 38px;
+  border-radius: 8px; cursor: pointer;
+}
+
+.settings-count {
+  flex: 0 0 auto; font-size: 12px; color: var(--muted); white-space: nowrap;
+}
+.settings-actions { display: flex; gap: 6px; flex: 0 0 auto; margin-left: auto; }
+
+.partial-toggle {
+  display: flex; align-items: center; gap: 6px; flex: 0 0 auto;
+  font-size: 12.5px; color: var(--muted); white-space: nowrap; cursor: pointer;
+}
+.partial-toggle input {
+  width: 17px; height: 17px; min-height: 0; flex: none;
+  accent-color: var(--accent); cursor: pointer;
+}
+
+.empty { color: var(--muted); text-align: center; padding: 52px 16px; line-height: 1.7; }
+.empty svg {
+  width: 56px; height: 56px; margin-bottom: 14px; color: var(--accent);
+  opacity: .55; filter: drop-shadow(0 0 14px rgba(201, 145, 90, .45));
+  animation: drift 7s ease-in-out infinite;
+}
+@keyframes drift {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50%      { transform: translateY(-7px) rotate(18deg); }
+}
+
+.field-error { color: var(--danger); font-size: 13px; margin-top: 8px; min-height: 18px; }
+
+/* Respect the setting rather than assuming everyone wants the sheen. */
+@media (prefers-reduced-motion: reduce) {
+  button.primary::after, .empty svg { animation: none; }
+  .step, button.primary { transition: none; }
+}
