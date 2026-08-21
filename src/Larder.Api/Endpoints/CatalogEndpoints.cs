@@ -217,12 +217,37 @@ public static class CatalogEndpoints
 
             if (req.AllowsPartial is bool allowsPartial && allowsPartial != unit.AllowsPartial)
             {
-                // Flipping this reinterprets every existing StockChange for items on
-                // this unit (halves vs. whole units) without touching a single row,
-                // silently doubling or halving what the UI displays. Block it once
-                // there is any history to protect.
-                if (await db.Items.AnyAsync(i => i.UnitId == id))
-                    return Results.ValidationProblem(Problem("allowsPartial", "unit_partial_locked"));
+                // Flipping this changes what every existing StockChange for items on
+                // this unit means (halves vs. whole units). Rather than block the
+                // change, recalculate: append one Correction row per affected item
+                // — including archived ones, so their stored quantity stays correct
+                // too — that brings its running total to the right number under the
+                // new scale. History is never rewritten, only added to.
+                var items = await db.Items.Include(i => i.Changes)
+                    .Where(i => i.UnitId == id)
+                    .ToListAsync();
+
+                var now = DateTime.Now;
+                foreach (var item in items)
+                {
+                    var current = item.Changes.Sum(c => c.Delta);
+                    // false -> true: N whole units becomes N*2 halves, exactly.
+                    // true -> false: halves collapse to whole units, rounded down
+                    // — an opened container's leftover half is simply dropped.
+                    var target = allowsPartial ? current * 2 : current / 2;
+                    var delta = target - current;
+                    if (delta != 0)
+                    {
+                        db.StockChanges.Add(new StockChange
+                        {
+                            ItemId = item.Id,
+                            Delta = delta,
+                            Kind = ChangeKind.Correction,
+                            OccurredAt = now,
+                        });
+                    }
+                }
+
                 unit.AllowsPartial = allowsPartial;
             }
 

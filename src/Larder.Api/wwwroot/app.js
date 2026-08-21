@@ -217,7 +217,7 @@ function renderDetail(item) {
         <div class="hist">
           <span class="${h.delta < 0 ? 'neg' : 'pos'}">${h.delta > 0 ? '+' : ''}${h.delta}</span>
           <span class="when">${esc(formatDateTime(h.occurredAt))}</span>
-          <span>${esc(h.note ?? '')}</span>
+          <span>${esc(h.note ?? (h.kind === 'Correction' ? t('hist.correction') : ''))}</span>
         </div>`).join('')
     : `<div class="hist"><span>${esc(t('detail.noHistory'))}</span></div>`;
 
@@ -467,7 +467,17 @@ document.addEventListener('click', async (e) => {
         say(t('status.deleted'));
       } else {
         const row = btn.closest('.settings-row');
-        await api(endpoint, { method: 'PATCH', body: JSON.stringify(readFields(row)) });
+        const fields = readFields(row);
+
+        // Changing this recalculates stock for every item on the unit
+        // (see backend) — worth a heads-up before it actually happens.
+        if (kind === 'unit') {
+          const before = state.units.find((u) => u.id === id);
+          if (before && fields.allowsPartial !== before.allowsPartial
+              && !confirm(t('settings.confirmPartialChange'))) return;
+        }
+
+        await api(endpoint, { method: 'PATCH', body: JSON.stringify(fields) });
         say(t('status.saved'));
       }
       await reloadSettings();

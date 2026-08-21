@@ -70,6 +70,7 @@ const DICT = {
     'settings.save': 'Save',
     'settings.delete': 'Delete',
     'settings.confirmDelete': 'Delete this? This can’t be undone.',
+    'settings.confirmPartialChange': 'This recalculates stock for every item using this unit — any opened/partial amount will be rounded down. Continue?',
     'settings.addLocation': 'Add location',
     'settings.addCategory': 'Add category',
     'settings.addUnit': 'Add unit',
@@ -91,8 +92,9 @@ const DICT = {
     'errors.category_has_items': 'Move or archive the items in this category first.',
     'errors.unit_has_items': 'Change the unit on those items first.',
     'errors.step_size_invalid': 'Step size must be at least 1.',
-    'errors.unit_partial_locked': 'Can’t change this while items use this unit.',
     'errors.generic': 'Request failed ({status}).',
+
+    'hist.correction': 'Recalculated',
   },
 
   de: {
@@ -156,6 +158,7 @@ const DICT = {
     'settings.save': 'Speichern',
     'settings.delete': 'Löschen',
     'settings.confirmDelete': 'Wirklich löschen? Das kann nicht rückgängig gemacht werden.',
+    'settings.confirmPartialChange': 'Das berechnet den Bestand aller Artikel mit dieser Einheit neu — angebrochene Mengen werden abgerundet. Fortfahren?',
     'settings.addLocation': 'Lagerort hinzufügen',
     'settings.addCategory': 'Kategorie hinzufügen',
     'settings.addUnit': 'Einheit hinzufügen',
@@ -177,8 +180,9 @@ const DICT = {
     'errors.category_has_items': 'Verschiebe oder archiviere zuerst die Artikel dieser Kategorie.',
     'errors.unit_has_items': 'Ändere zuerst die Einheit dieser Artikel.',
     'errors.step_size_invalid': 'Die Schrittgröße muss mindestens 1 sein.',
-    'errors.unit_partial_locked': 'Das geht nicht, solange Artikel diese Einheit verwenden.',
     'errors.generic': 'Anfrage fehlgeschlagen ({status}).',
+
+    'hist.correction': 'Neu berechnet',
   },
 };
 

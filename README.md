@@ -63,9 +63,14 @@ decimal column. One deliberate limitation: the ledger only tracks an aggregate
 amount, so "one sealed jar + one two-thirds-used jar" and "two half-used jars"
 both just read as "1.5" — there's no way to represent *how many* containers are
 currently open, only the rough total left. Toggling `AllowsPartial` on a unit
-that already has items is blocked (`unit_partial_locked`), since it would
-silently reinterpret all of that unit's existing history as double or half what
-it actually is.
+that already has items *recalculates* rather than blocking: it appends one
+`Correction` StockChange per affected item (archived ones too) that brings
+its running total to the right number under the new scale — halves double
+into whole units cleanly going one way; going the other way, an item's
+opened half is simply dropped, since there's nothing more precise to round
+it to. History is only ever added to, never rewritten. The frontend confirms
+before sending this, since it's a bulk change to numbers the household is
+trusting.
 
 **Emptied items stay visible, sink to the bottom, and only reorder on a fresh
 load.** Hitting zero doesn't drop an item from the Stock list — it's still
