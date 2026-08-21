@@ -1,7 +1,6 @@
 using System.Text.Json.Serialization;
 using Larder.Api.Data;
 using Larder.Api.Endpoints;
-using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -30,15 +29,7 @@ using (var scope = app.Services.CreateScope())
 }
 
 app.UseDefaultFiles();
-app.UseStaticFiles(new StaticFileOptions
-{
-    // Chrome's install-banner check is picky about this exact MIME type;
-    // don't rely on whatever the shipped default happens to map it to.
-    ContentTypeProvider = new FileExtensionContentTypeProvider
-    {
-        Mappings = { [".webmanifest"] = "application/manifest+json" },
-    },
-});
+app.UseStaticFiles();
 
 app.MapItemEndpoints();
 app.MapCatalogEndpoints();

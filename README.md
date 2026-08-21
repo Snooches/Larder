@@ -8,32 +8,7 @@ standing in front of whichever shelf or freezer you're looking at.
 ## Why it is built this way
 
 **A web app, not an Android app.** Updates mean pushing to the server; nobody has
-to install an APK. It can still be added to the phone's home screen — it's a
-proper PWA: manifest, icon set, and a service worker.
-
-**The service worker doesn't make the app work offline.** It exists to satisfy
-"Add to Home Screen" installability criteria and to survive a brief LAN blip
-on the static shell (HTML/CSS/JS) — actual inventory data always needs the
-API and is never cached; that stays a known gap. It's also network-first, not
-cache-first: a normal load always prefers the freshest deploy over whatever's
-cached, so there's no "stuck on an old version until you clear site data"
-surprise. **It also needs a secure context (HTTPS, or `localhost`) to
-register at all.** On the plain-HTTP LAN deployment this app is designed for,
-that means the service worker activates fine when opened from the server
-itself, but likely *not* from a phone hitting the LAN IP over Chrome/Android —
-Chrome refuses to register service workers on insecure origins other than
-`localhost`. iOS Safari's "Add to Home Screen" doesn't depend on a service
-worker at all (it uses its own `apple-touch-icon` / `apple-mobile-web-app-*`
-meta tags), so that path is unaffected. If this ever moves behind Tailscale
-or another HTTPS front, the service worker starts working with zero code
-changes.
-
-The icons (`wwwroot/icons/`) are generated, not designed — a small Pillow
-script draws the same cupboard glyph used as the in-app brand mark onto a flat
-background at the sizes PWAs expect (192, 512, a padded 512 "maskable"
-variant, and an iOS `apple-touch-icon`). Regenerate them with
-`python3 scripts/make_icons.py` (needs Pillow) if the brand colours ever
-change; there's no separate icon source file to keep in sync by hand.
+to install an APK. It can still be added to the phone's home screen.
 
 **REST + JSON, not gRPC.** Browsers cannot speak native gRPC — it would require
 gRPC-Web plus a protobuf codegen step in the frontend build, in exchange for
