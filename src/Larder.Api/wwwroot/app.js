@@ -515,6 +515,12 @@ document.addEventListener('submit', async (e) => {
 
 // --------------------------------------------------------------------- start
 
+if ('serviceWorker' in navigator) {
+  // Fire-and-forget: registration failing (e.g. plain HTTP on some browsers
+  // that require a secure context) shouldn't block the app from loading.
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
+}
+
 (async function start() {
   try {
     await loadCatalog();
