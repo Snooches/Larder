@@ -67,6 +67,18 @@ that already has items is blocked (`unit_partial_locked`), since it would
 silently reinterpret all of that unit's existing history as double or half what
 it actually is.
 
+**Emptied items stay visible, sink to the bottom, and only reorder on a fresh
+load.** Hitting zero doesn't drop an item from the Stock list — it's still
+there, at the bottom of its location's group, with its "−" button replaced by
+an "×" that archives it outright. The frontend fetches `?includeEmpty=true`
+and freezes the display order (`state.stockOrder`) at the moment the view is
+actually loaded (page load, switching tabs, navigating back from Add); every
+refresh in between — a stock tap, an undo, an archive — reuses that frozen
+order and only updates the numbers. Otherwise emptying an item while looking
+at the list would yank it to the bottom mid-glance, and restocking it via `+`
+would yank it back up just as abruptly. The reshuffle happens once, the next
+time the view is genuinely reloaded.
+
 ## Running it locally
 
 Requires the .NET 10 SDK:

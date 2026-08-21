@@ -15,6 +15,11 @@ const state = {
   query: '',
   expandedId: null,
   history: [],
+  // Frozen display order for the Stock list — an array of item ids. Only
+  // recomputed on a "fresh" load (tab switch, page load), never on the
+  // refresh that follows a stock tap, so emptying an item doesn't yank it
+  // to the bottom while you're still looking at the list.
+  stockOrder: null,
 };
 
 // ---------------------------------------------------------------- utilities
@@ -96,10 +101,46 @@ async function loadCatalog() {
   ]);
 }
 
-async function refresh() {
+/**
+ * Position for a fresh load: server order is already Location, then Name —
+ * stable-partition each location's run so emptied items sink to the end of
+ * their own group without disturbing anything else's relative order.
+ */
+function freshStockOrder(items) {
+  const groups = [];
+  for (const item of items) {
+    const g = groups[groups.length - 1];
+    if (!g || g.locationId !== item.locationId) groups.push({ locationId: item.locationId, items: [item] });
+    else g.items.push(item);
+  }
+  return groups
+    .flatMap((g) => [...g.items.filter((i) => i.quantity > 0), ...g.items.filter((i) => i.quantity <= 0)])
+    .map((i) => i.id);
+}
+
+/** Re-orders freshly fetched items to match a frozen id order; anything new falls in at the end. */
+function applyStockOrder(items, order) {
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const ordered = order.map((id) => byId.get(id)).filter(Boolean);
+  const seen = new Set(ordered.map((i) => i.id));
+  return [...ordered, ...items.filter((i) => !seen.has(i.id))];
+}
+
+/**
+ * `fresh` recomputes the Stock list's display order from scratch — pass it
+ * on a real view load (tab switch, page load, navigating in from Add), not
+ * after a stock tap, undo, or archive, which should update numbers in place
+ * without reshuffling the list the user is currently looking at.
+ */
+async function refresh(fresh = false) {
   try {
-    if (state.view === 'oldest') state.oldest = await api('/api/items/oldest');
-    else state.items = await api('/api/items');
+    if (state.view === 'oldest') {
+      state.oldest = await api('/api/items/oldest');
+    } else {
+      const items = await api('/api/items?includeEmpty=true');
+      if (fresh || !state.stockOrder) state.stockOrder = freshStockOrder(items);
+      state.items = applyStockOrder(items, state.stockOrder);
+    }
     render();
   } catch (err) {
     say(err.message, true);
@@ -145,12 +186,18 @@ function itemRow(item) {
     ? `<span class="qty-opened"><svg aria-hidden="true"><use href="#half"/></svg>${esc(t('row.opened'))}</span>`
     : '';
 
+  // At zero, "-" has nothing left to do — swap it for a remove action
+  // (same archive endpoint as the detail panel's button) rather than just
+  // disabling it. "+" stays as-is; restocking works the same at any quantity.
+  const leftButton = item.quantity <= 0
+    ? `<button class="step danger" data-act="archive" data-id="${id}" aria-label="${esc(t('detail.archive'))}">×</button>`
+    : `<button class="step" data-act="dec" data-id="${id}" data-step="${decStep}" aria-label="-">−</button>`;
+
   // --cat drives the chip gradient and the lit edge on the card; data-kind
   // hooks the per-location-kind accent (freezer/fridge/pantry/cellar/other).
   return `
     <div class="row" data-kind="${esc(item.locationKind)}" style="--cat:${esc(item.categoryColour)}">
-      <button class="step" data-act="dec" data-id="${id}" data-step="${decStep}"
-              ${item.quantity <= 0 ? 'disabled' : ''} aria-label="-">−</button>
+      ${leftButton}
       <div class="row-main" data-act="expand" data-id="${id}">
         <div class="row-name">${esc(item.name)}</div>
         <div class="row-meta">
@@ -398,7 +445,7 @@ document.addEventListener('click', async (e) => {
     state.view = tab.dataset.view;
     state.expandedId = null;
     if (state.view === 'add' || state.view === 'settings') { await loadCatalog(); render(); }
-    else await refresh();
+    else await refresh(true);
     return;
   }
 
@@ -493,7 +540,7 @@ document.addEventListener('submit', async (e) => {
       await api('/api/items', { method: 'POST', body: JSON.stringify(payload) });
       say(t('status.itemAdded', { name: payload.name }));
       state.view = 'stock';
-      await refresh();
+      await refresh(true);
     } catch (err) {
       $('#add-error').textContent = err.message;
     }
@@ -518,7 +565,7 @@ document.addEventListener('submit', async (e) => {
 (async function start() {
   try {
     await loadCatalog();
-    await refresh();
+    await refresh(true);
   } catch (err) {
     say(err.message, true);
   }

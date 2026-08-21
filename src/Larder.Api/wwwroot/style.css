@@ -233,6 +233,18 @@ main { padding: 16px; max-width: 720px; margin: 0 auto; }
 }
 .step:disabled { opacity: .28; cursor: default; }
 
+/* Replaces "-" once an item is at zero — a distinct colour since it removes
+   the item rather than adjusting a quantity. */
+.step.danger {
+  color: var(--danger);
+  border-color: rgba(217, 97, 74, .4);
+  background: linear-gradient(180deg, rgba(217, 97, 74, .14), rgba(217, 97, 74, .04));
+}
+.step.danger:active {
+  background: linear-gradient(180deg, var(--danger), color-mix(in srgb, var(--danger) 70%, #1c150e));
+  color: #fff;
+}
+
 /* ---------------------------------------------------------------- detail */
 
 .detail {
