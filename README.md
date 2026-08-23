@@ -36,9 +36,8 @@ phone's local time.
 food as "past its recommended time" using a per-category rule of thumb (fish 3
 months, beef 12, etc). Dropped: entering a best-before on every item logged in
 was never going to happen in practice, and a rule that only sometimes applies is
-worse than no rule. The "Oldest" view is just sorted by when it was added — still
-useful for spotting what's been sitting the longest, without pretending to know
-when it goes bad.
+worse than no rule. Each row still shows "added N days/months ago," so age is
+always visible at a glance without pretending to know when something goes bad.
 
 **Units are data, not an enum.** Locations and categories were already editable
 from Settings; units (`Unit` entity: name, abbreviation, step size) followed the
@@ -77,12 +76,20 @@ load.** Hitting zero doesn't drop an item from the Stock list — it's still
 there, at the bottom of its location's group, with its "−" button replaced by
 an "×" that archives it outright. The frontend fetches `?includeEmpty=true`
 and freezes the display order (`state.stockOrder`) at the moment the view is
-actually loaded (page load, switching tabs, navigating back from Add); every
+actually loaded (page load, tapping the logo, navigating back from Add); every
 refresh in between — a stock tap, an undo, an archive — reuses that frozen
 order and only updates the numbers. Otherwise emptying an item while looking
 at the list would yank it to the bottom mid-glance, and restocking it via `+`
 would yank it back up just as abruptly. The reshuffle happens once, the next
 time the view is genuinely reloaded.
+
+**No bottom nav.** Stock is the only real "home" — Oldest was dropped
+entirely (each row already shows its own age; a dedicated sorted view stopped
+earning its keep once emptied items also stayed visible in place), and Add /
+Settings are infrequent enough to live as small icon buttons in the header
+instead of claiming a whole row of screen height for four destinations. There
+is deliberately no dedicated "back to Stock" button; tapping the brand/logo
+does that, the same convention most websites already use for "go home."
 
 ## Running it locally
 
@@ -163,8 +170,9 @@ reading the label. Seeded with two freezer locations (Korb, Hauptfach) and
 three pantry shelves (Regal 1–3) — all editable afterwards, and the enum is a
 one-line change if a fridge or cellar location becomes worth distinguishing.
 
-All three catalogs (locations, categories, units) are managed from the
-**Settings** tab: rename, re-colour, re-order, or delete, with delete blocked
+All three catalogs (locations, categories, units) are managed from
+**Settings** (the gear icon, top-right): rename, re-colour, re-order, or
+delete, with delete blocked
 server-side while any item still references the entry. `formatQty` in
 `app.js` still special-cases units abbreviated `g` or `ml` for smart kg/l
 display — dormant with the current German container-unit seed (Beutel, Dose,
@@ -191,7 +199,6 @@ household; rename or replace any of it from Settings.
 | Method | Route | Notes |
 | --- | --- | --- |
 | `GET` | `/api/items` | `?includeEmpty=true` also returns items at zero |
-| `GET` | `/api/items/oldest` | Sorted by date added — the buried-at-the-back view |
 | `GET` | `/api/items/{id}` | Item plus full movement history |
 | `POST` | `/api/items` | Initial quantity becomes the first log entry |
 | `PATCH` | `/api/items/{id}` | Only the supplied fields change |

@@ -21,19 +21,6 @@ public static class ItemEndpoints
             return Results.Ok(items);
         });
 
-        // Chest freezers and deep pantry shelves both bury things at the back.
-        // This is the view that digs them back up.
-        g.MapGet("/oldest", async (LarderDbContext db, int limit = 20) =>
-        {
-            var items = await LoadAsync(db, includeArchived: false);
-            var oldest = items
-                .Where(i => i.Quantity != 0)
-                .OrderBy(i => i.AddedOn)
-                .Take(Math.Clamp(limit, 1, 200))
-                .ToList();
-            return Results.Ok(oldest);
-        });
-
         g.MapGet("/{id:int}", async (int id, LarderDbContext db) =>
         {
             var item = (await LoadAsync(db, includeArchived: true)).FirstOrDefault(i => i.Id == id);

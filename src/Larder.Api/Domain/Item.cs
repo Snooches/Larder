@@ -20,7 +20,7 @@ public class Item
     public int UnitId { get; set; }
     public Unit? Unit { get; set; }
 
-    /// <summary>When this was stocked. Drives the "oldest first" view.</summary>
+    /// <summary>When this was stocked. Shown as a relative age on every row.</summary>
     public DateOnly AddedOn { get; set; }
 
     public string? Notes { get; set; }

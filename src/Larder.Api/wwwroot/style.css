@@ -43,7 +43,7 @@ body {
   min-height: 100vh;
   color: var(--text);
   font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  padding-bottom: calc(78px + env(safe-area-inset-bottom));
+  padding-bottom: max(20px, env(safe-area-inset-bottom));
   -webkit-text-size-adjust: 100%;
 
   /* A couple of warm lamp-glow corners over a near-black walnut base, with
@@ -82,7 +82,12 @@ body > * { position: relative; z-index: 1; }
   box-shadow: 0 1px 0 var(--hairline-hi) inset, 0 6px 20px rgba(0, 0, 0, 0.35);
 }
 
-.brand { display: flex; align-items: center; gap: 9px; }
+/* Now a <button> (tap it to go back to Stock) — reset the default button
+   chrome so it still reads as the plain brand mark it always was. */
+.brand {
+  display: flex; align-items: center; gap: 9px;
+  border: 0; background: none; padding: 0; margin: 0; cursor: pointer; font: inherit;
+}
 .brand h1 {
   margin: 0; font-size: 20px; font-weight: 700; letter-spacing: .4px;
   background: linear-gradient(100deg, #ffffff 8%, var(--kind-pantry) 50%, var(--accent-2) 92%);
@@ -90,11 +95,33 @@ body > * { position: relative; z-index: 1; }
 }
 .brand svg { width: 22px; height: 22px; flex: none; color: var(--accent); filter: drop-shadow(0 0 6px rgba(201, 145, 90, .55)); }
 
-.topbar-right { display: flex; align-items: center; gap: 12px; }
+.topbar-right { display: flex; align-items: center; gap: 10px; min-width: 0; }
 
-.status { font-size: 13px; color: var(--muted); min-height: 18px; text-align: right; }
+/* Shrinks first so the icon buttons and lang toggle never get crowded out
+   by a long status message — it just truncates instead. */
+.status {
+  flex: 1 1 auto; min-width: 0;
+  font-size: 13px; color: var(--muted); min-height: 18px; text-align: right;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 .status.error { color: var(--danger); }
 .status.ok { color: var(--mint); }
+
+.icon-btn {
+  width: 38px; height: 38px; flex: none;
+  display: grid; place-items: center;
+  border-radius: 10px; border: 1px solid var(--hairline);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .09), rgba(255, 255, 255, .02));
+  color: var(--text); cursor: pointer;
+  box-shadow: 0 1px 0 var(--hairline-hi) inset;
+  transition: transform .1s ease, background .15s ease;
+}
+.icon-btn svg { width: 19px; height: 19px; }
+.icon-btn:active {
+  transform: scale(.94);
+  background: linear-gradient(180deg, var(--accent-2), var(--accent));
+  color: #241a0f;
+}
 
 .lang-toggle {
   display: flex; gap: 2px; flex: none;
@@ -114,29 +141,6 @@ body > * { position: relative; z-index: 1; }
 }
 
 main { padding: 16px; max-width: 720px; margin: 0 auto; }
-
-.tabs {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
-  display: flex;
-  background: linear-gradient(180deg, rgba(36, 27, 19, 0.85), rgba(20, 15, 10, 0.96));
-  backdrop-filter: blur(16px) saturate(140%);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
-  border-top: 1px solid var(--hairline);
-  box-shadow: 0 -1px 0 var(--hairline-hi) inset, 0 -8px 24px rgba(0, 0, 0, .4);
-  padding-bottom: env(safe-area-inset-bottom);
-}
-.tab {
-  flex: 1; min-height: 62px; border: 0; background: none;
-  color: var(--muted); font-size: 15px; font-weight: 600;
-  cursor: pointer; position: relative; transition: color .18s ease;
-}
-.tab.active { color: var(--accent-2); }
-.tab.active::before {
-  content: ""; position: absolute; top: 0; left: 22%; right: 22%; height: 3px;
-  border-radius: 0 0 3px 3px;
-  background: linear-gradient(90deg, transparent, var(--accent), transparent);
-  box-shadow: 0 0 12px var(--accent);
-}
 
 /* ----------------------------------------------------------- storage kind */
 /* Shared by .location-head and .row via the same data-kind attribute, so a

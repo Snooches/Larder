@@ -11,17 +11,14 @@ const LOCALE_KEY = 'larder.locale';
 const DICT = {
   en: {
     'tabs.stock': 'Stock',
-    'tabs.oldest': 'Oldest',
     'tabs.add': 'Add',
     'tabs.settings': 'Settings',
 
     'search.placeholder': 'Search the larder…',
 
     'empty.nothingStored': 'Nothing stored yet.',
-    'empty.addOnAddTab': 'Add something on the <strong>Add</strong> tab.',
+    'empty.addOnAddTab': 'Tap + above to add something.',
     'empty.noMatch': 'Nothing matches that search.',
-
-    'oldest.heading': 'Longest in storage',
 
     'row.addedAgo': 'added {age}',
     'row.opened': 'opened',
@@ -99,17 +96,14 @@ const DICT = {
 
   de: {
     'tabs.stock': 'Vorrat',
-    'tabs.oldest': 'Älteste',
     'tabs.add': 'Hinzufügen',
     'tabs.settings': 'Einstellungen',
 
     'search.placeholder': 'Vorrat durchsuchen…',
 
     'empty.nothingStored': 'Noch nichts eingelagert.',
-    'empty.addOnAddTab': 'Füge etwas im Tab <strong>Hinzufügen</strong> hinzu.',
+    'empty.addOnAddTab': 'Zum Hinzufügen oben auf + tippen.',
     'empty.noMatch': 'Keine Treffer für diese Suche.',
-
-    'oldest.heading': 'Am längsten eingelagert',
 
     'row.addedAgo': 'eingelagert {age}',
     'row.opened': 'angebrochen',

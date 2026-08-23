@@ -8,7 +8,6 @@
 const state = {
   view: 'stock',
   items: [],
-  oldest: [],
   locations: [],
   categories: [],
   units: [],
@@ -128,19 +127,15 @@ function applyStockOrder(items, order) {
 
 /**
  * `fresh` recomputes the Stock list's display order from scratch — pass it
- * on a real view load (tab switch, page load, navigating in from Add), not
+ * on a real view load (header nav, page load, navigating in from Add), not
  * after a stock tap, undo, or archive, which should update numbers in place
  * without reshuffling the list the user is currently looking at.
  */
 async function refresh(fresh = false) {
   try {
-    if (state.view === 'oldest') {
-      state.oldest = await api('/api/items/oldest');
-    } else {
-      const items = await api('/api/items?includeEmpty=true');
-      if (fresh || !state.stockOrder) state.stockOrder = freshStockOrder(items);
-      state.items = applyStockOrder(items, state.stockOrder);
-    }
+    const items = await api('/api/items?includeEmpty=true');
+    if (fresh || !state.stockOrder) state.stockOrder = freshStockOrder(items);
+    state.items = applyStockOrder(items, state.stockOrder);
     render();
   } catch (err) {
     say(err.message, true);
@@ -149,13 +144,13 @@ async function refresh(fresh = false) {
 
 // ----------------------------------------------------------------- rendering
 
-const TAB_LABELS = { stock: 'tabs.stock', oldest: 'tabs.oldest', add: 'tabs.add', settings: 'tabs.settings' };
-
 function renderChrome() {
-  document.querySelectorAll('.tab').forEach((tb) => {
-    tb.textContent = t(TAB_LABELS[tb.dataset.view]);
-    tb.classList.toggle('active', tb.dataset.view === state.view);
-  });
+  const brand = $('[data-nav="stock"]');
+  const addBtn = $('[data-nav="add"]');
+  const settingsBtn = $('[data-nav="settings"]');
+  if (brand) brand.title = t('tabs.stock');
+  if (addBtn) addBtn.setAttribute('aria-label', t('tabs.add'));
+  if (settingsBtn) settingsBtn.setAttribute('aria-label', t('tabs.settings'));
   document.querySelectorAll('.lang-btn').forEach((lb) =>
     lb.classList.toggle('active', lb.dataset.locale === getLocale()));
   document.documentElement.lang = getLocale();
@@ -166,7 +161,6 @@ function render() {
 
   const view = $('#view');
   if (state.view === 'add') view.innerHTML = renderAdd();
-  else if (state.view === 'oldest') view.innerHTML = renderOldest();
   else if (state.view === 'settings') view.innerHTML = renderSettings();
   else view.innerHTML = renderStock();
 }
@@ -260,14 +254,6 @@ function renderStock() {
   return search + groups.map((g) => `
     <div class="location-head" data-kind="${esc(g.kind)}">${kindIcon(g.kind)}${esc(g.name)}</div>
     ${g.items.map(itemRow).join('')}`).join('');
-}
-
-function renderOldest() {
-  if (!state.oldest.length) {
-    return `<div class="empty">${emptyIcon}${esc(t('empty.nothingStored'))}</div>`;
-  }
-  return `<div class="location-head">${esc(t('oldest.heading'))}</div>
-          ${state.oldest.map(itemRow).join('')}`;
 }
 
 function renderAdd() {
@@ -440,9 +426,11 @@ document.addEventListener('click', async (e) => {
     return;
   }
 
-  const tab = e.target.closest('.tab');
-  if (tab) {
-    state.view = tab.dataset.view;
+  // Header nav: the brand/logo goes back to Stock (the only way back, since
+  // there's no bottom bar); + and the gear open Add / Settings.
+  const nav = e.target.closest('[data-nav]');
+  if (nav) {
+    state.view = nav.dataset.nav;
     state.expandedId = null;
     if (state.view === 'add' || state.view === 'settings') { await loadCatalog(); render(); }
     else await refresh(true);

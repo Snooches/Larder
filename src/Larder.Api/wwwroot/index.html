@@ -44,15 +44,38 @@
       <circle cx="12" cy="12" r="9"/>
       <path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" stroke="none"/>
     </symbol>
+
+    <symbol id="plus" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="1.6" stroke-linecap="round">
+      <path d="M12 5v14M5 12h14"/>
+    </symbol>
+
+    <symbol id="gear" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="1.6" stroke-linecap="round">
+      <circle cx="12" cy="12" r="5.5"/>
+      <circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/>
+      <path d="M17.5 12h2.5M14.75 16.76l1.25 2.17M9.25 16.76l-1.25 2.17
+                M6.5 12H4M9.25 7.24L8 5.07M14.75 7.24l1.25-2.17"/>
+    </symbol>
   </svg>
 
+  <!-- No bottom nav: Stock is the only "home" view, reached by tapping the
+       logo (standard "tap the logo to go home" convention). Add and Settings
+       are less-frequent actions, so they live as icon buttons up here instead
+       of taking a whole row of screen real estate for four destinations. -->
   <header class="topbar">
-    <div class="brand">
+    <button class="brand" data-nav="stock" aria-label="Larder">
       <svg aria-hidden="true"><use href="#mark"/></svg>
       <h1>Larder</h1>
-    </div>
+    </button>
     <div class="topbar-right">
       <div id="status" class="status" role="status" aria-live="polite"></div>
+      <button class="icon-btn" data-nav="add" aria-label="Add">
+        <svg aria-hidden="true"><use href="#plus"/></svg>
+      </button>
+      <button class="icon-btn" data-nav="settings" aria-label="Settings">
+        <svg aria-hidden="true"><use href="#gear"/></svg>
+      </button>
       <div class="lang-toggle" role="group" aria-label="Language / Sprache">
         <button class="lang-btn" data-locale="en" aria-label="English" title="English">🇬🇧</button>
         <button class="lang-btn" data-locale="de" aria-label="Deutsch" title="Deutsch">🇩🇪</button>
@@ -61,13 +84,6 @@
   </header>
 
   <main id="view"></main>
-
-  <nav class="tabs">
-    <button data-view="stock"    class="tab">Stock</button>
-    <button data-view="oldest"   class="tab">Oldest</button>
-    <button data-view="add"      class="tab">Add</button>
-    <button data-view="settings" class="tab">Settings</button>
-  </nav>
 
   <script src="/i18n.js"></script>
   <script src="/app.js"></script>
