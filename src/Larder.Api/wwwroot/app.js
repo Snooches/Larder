@@ -286,9 +286,6 @@ function renderAdd() {
       <label for="f-location">${esc(t('add.location'))}</label>
       <select id="f-location">${locations}</select>
 
-      <label for="f-added">${esc(t('add.addedOn'))}</label>
-      <input id="f-added" type="date" value="${new Date().toLocaleDateString('en-CA')}">
-
       <label for="f-notes">${esc(t('add.notes'))}</label>
       <textarea id="f-notes" maxlength="1000" placeholder="${esc(t('add.notesPlaceholder'))}"></textarea>
 
@@ -530,7 +527,7 @@ document.addEventListener('submit', async (e) => {
       locationId: Number($('#f-location').value),
       unitId,
       initialQuantity,
-      addedOn: $('#f-added').value || null,
+      // No addedOn: the backend defaults to today when it's omitted.
       notes: $('#f-notes').value || null,
     };
 
