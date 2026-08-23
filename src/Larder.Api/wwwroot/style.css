@@ -265,7 +265,12 @@ main { padding: 16px; max-width: 720px; margin: 0 auto; }
   background: rgba(255, 255, 255, .04); color: var(--muted); cursor: pointer;
 }
 .shop-add:active { background: linear-gradient(180deg, var(--accent-2), var(--accent)); color: #241a0f; border-color: transparent; }
+.shop-add:active .shop-add-amount { color: inherit; }
 .shop-add svg { width: 12px; height: 12px; }
+
+/* Only present once the item actually has an amount on the list — the
+   whole reason for showing it is to answer "did that tap register?". */
+.shop-add-amount { color: var(--accent-2); font-weight: 700; }
 
 /* A container sitting opened with roughly half its contents left. */
 .qty-opened {

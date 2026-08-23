@@ -213,7 +213,9 @@ function itemRow(item) {
       <div class="qty-col">
         <div class="qty">${esc(qty.text)}${openedBadge}</div>
         <button class="shop-add" data-act="add-to-shopping-list" data-id="${id}" aria-label="${esc(t('shopping.addAria'))}">
-          +<svg aria-hidden="true"><use href="#cart"/></svg>
+          <svg aria-hidden="true"><use href="#cart"/></svg>
+          ${item.restockAmount > 0 ? `<span class="shop-add-amount">${item.restockAmount}</span>` : ''}
+          <span aria-hidden="true">+</span>
         </button>
       </div>
       <button class="step" data-act="inc" data-id="${id}" data-step="${incStep}" aria-label="+">+</button>
@@ -601,6 +603,7 @@ document.addEventListener('click', async (e) => {
         const idx = state.items.findIndex((i) => i.id === id);
         if (idx !== -1) state.items[idx] = updated;
         say(t('status.onShoppingList', { name: updated.name, amount: updated.restockAmount }));
+        render();
       } catch (err) { say(err.message, true); }
       break;
     case 'shopping-inc':
