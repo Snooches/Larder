@@ -18,7 +18,9 @@ const DICT = {
 
     'empty.nothingStored': 'Nothing stored yet.',
     'empty.addOnAddTab': 'Tap + above to add something.',
-    'empty.noMatch': 'Nothing matches that search.',
+    'empty.noMatch': 'Nothing matches your filters.',
+
+    'filter.clear': 'Remove filter',
 
     'row.addedAgo': 'added {age}',
     'row.opened': 'opened',
@@ -102,7 +104,9 @@ const DICT = {
 
     'empty.nothingStored': 'Noch nichts eingelagert.',
     'empty.addOnAddTab': 'Zum Hinzufügen oben auf + tippen.',
-    'empty.noMatch': 'Keine Treffer für diese Suche.',
+    'empty.noMatch': 'Keine Treffer für diese Filter.',
+
+    'filter.clear': 'Filter entfernen',
 
     'row.addedAgo': 'eingelagert {age}',
     'row.opened': 'angebrochen',

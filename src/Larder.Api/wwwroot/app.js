@@ -14,6 +14,11 @@ const state = {
   query: '',
   expandedId: null,
   history: [],
+  // A category id, or null. Looked up fresh against state.categories at
+  // render time rather than cached from the clicked item, so a rename/
+  // recolour in Settings is reflected immediately and a deleted category
+  // makes the filter self-clear instead of showing something broken.
+  categoryFilter: null,
   // Frozen display order for the Stock list — an array of item ids. Only
   // recomputed on a "fresh" load (tab switch, page load), never on the
   // refresh that follows a stock tap, so emptying an item doesn't yank it
@@ -195,7 +200,7 @@ function itemRow(item) {
       <div class="row-main" data-act="expand" data-id="${id}">
         <div class="row-name">${esc(item.name)}</div>
         <div class="row-meta">
-          <span class="chip">${esc(item.categoryName)}</span>
+          <button class="chip" data-act="filter-category" data-cat-id="${item.categoryId}">${esc(item.categoryName)}</button>
           <span>${esc(t('row.addedAgo', { age: formatAge(item.ageDays) }))}</span>
         </div>
       </div>
@@ -228,17 +233,28 @@ function renderDetail(item) {
 }
 
 function renderStock() {
+  // Self-heals if the filtered category was deleted out from under it.
+  const activeCat = state.categoryFilter != null
+    ? state.categories.find((c) => c.id === state.categoryFilter)
+    : null;
+  if (state.categoryFilter != null && !activeCat) state.categoryFilter = null;
+
   const q = state.query.trim().toLowerCase();
-  const items = q
-    ? state.items.filter((i) =>
-        i.name.toLowerCase().includes(q) || i.categoryName.toLowerCase().includes(q))
-    : state.items;
+  let items = state.items;
+  if (activeCat) items = items.filter((i) => i.categoryId === activeCat.id);
+  if (q) items = items.filter((i) => i.name.toLowerCase().includes(q) || i.categoryName.toLowerCase().includes(q));
 
   const search = `<input class="search" id="q" type="search" placeholder="${esc(t('search.placeholder'))}"
                     value="${esc(state.query)}" autocomplete="off">`;
 
+  const filterPill = activeCat ? `
+    <div class="filter-pill" style="--cat:${esc(activeCat.colourHex)}">
+      <span>${esc(activeCat.name)}</span>
+      <button data-act="clear-category-filter" aria-label="${esc(t('filter.clear'))}">×</button>
+    </div>` : '';
+
   if (!items.length) {
-    return search + `<div class="empty">${emptyIcon}${state.items.length
+    return search + filterPill + `<div class="empty">${emptyIcon}${state.items.length
       ? esc(t('empty.noMatch'))
       : `${esc(t('empty.nothingStored'))}<br>${t('empty.addOnAddTab')}`}</div>`;
   }
@@ -251,7 +267,7 @@ function renderStock() {
     g.items.push(item);
   }
 
-  return search + groups.map((g) => `
+  return search + filterPill + groups.map((g) => `
     <div class="location-head" data-kind="${esc(g.kind)}">${kindIcon(g.kind)}${esc(g.name)}</div>
     ${g.items.map(itemRow).join('')}`).join('');
 }
@@ -478,6 +494,14 @@ document.addEventListener('click', async (e) => {
     case 'inc': await adjust(id, step); break;
     case 'dec': await adjust(id, -step); break;
     case 'expand': await expand(id); break;
+    case 'filter-category':
+      state.categoryFilter = Number(btn.dataset.catId);
+      render();
+      break;
+    case 'clear-category-filter':
+      state.categoryFilter = null;
+      render();
+      break;
     case 'undo':
       try {
         await api(`/api/items/${id}/stock/latest`, { method: 'DELETE' });

@@ -91,6 +91,14 @@ instead of claiming a whole row of screen height for four destinations. There
 is deliberately no dedicated "back to Stock" button; tapping the brand/logo
 does that, the same convention most websites already use for "go home."
 
+**Tapping a category chip filters Stock by it.** `state.categoryFilter`
+stores just the category *id*, not a snapshot of its name/colour — the
+filter pill under the search bar looks those up fresh against
+`state.categories` on every render. That means renaming or recolouring a
+category in Settings while its filter is active shows up immediately, and
+if the category gets deleted outright the filter silently clears itself
+next render instead of pointing at nothing.
+
 ## Running it locally
 
 Requires the .NET 10 SDK:
