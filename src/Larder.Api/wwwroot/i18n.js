@@ -46,6 +46,10 @@ const DICT = {
     'add.notesPlaceholder': 'Portion size, recipe, who made it…',
     'add.submit': 'Add to the larder',
 
+    'edit.heading': 'Edit item',
+    'edit.currentStock': 'Current stock',
+    'edit.save': 'Save changes',
+
     'status.added': 'Added',
     'status.removed': 'Taken out',
     'status.reverted': 'Reverted',
@@ -77,7 +81,7 @@ const DICT = {
     'kind.Pantry': 'Pantry',
 
     'errors.name_required': 'A name is required.',
-    'errors.quantity_negative': 'Cannot start with a negative quantity.',
+    'errors.quantity_negative': 'Quantity cannot be negative.',
     'errors.category_unknown': 'Unknown category.',
     'errors.location_unknown': 'Unknown location.',
     'errors.unit_unknown': 'Unknown unit.',
@@ -131,6 +135,10 @@ const DICT = {
     'add.notes': 'Notizen (optional)',
     'add.notesPlaceholder': 'Portionsgröße, Rezept, wer es gemacht hat…',
     'add.submit': 'Zum Vorrat hinzufügen',
+
+    'edit.heading': 'Artikel bearbeiten',
+    'edit.currentStock': 'Aktueller Bestand',
+    'edit.save': 'Änderungen speichern',
 
     'status.added': 'Hinzugefügt',
     'status.removed': 'Entnommen',

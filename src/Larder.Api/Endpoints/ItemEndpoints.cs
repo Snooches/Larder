@@ -85,7 +85,7 @@ public static class ItemEndpoints
 
         g.MapPatch("/{id:int}", async (int id, UpdateItemRequest req, LarderDbContext db) =>
         {
-            var item = await db.Items.FindAsync(id);
+            var item = await db.Items.Include(i => i.Changes).FirstOrDefaultAsync(i => i.Id == id);
             if (item is null) return Results.NotFound();
 
             if (req.Name is not null)
@@ -118,6 +118,28 @@ public static class ItemEndpoints
 
             if (req.AddedOn is DateOnly added) item.AddedOn = added;
             if (req.Notes is not null) item.Notes = string.IsNullOrWhiteSpace(req.Notes) ? null : req.Notes.Trim();
+
+            if (req.Quantity is int quantity)
+            {
+                if (quantity < 0)
+                    return Results.ValidationProblem(Problem("quantity", "quantity_negative"));
+
+                // Not a stored column — correct the ledger to land on this
+                // total instead, the same append-only pattern used elsewhere
+                // (e.g. the AllowsPartial recalculation).
+                var current = item.Changes.Sum(c => c.Delta);
+                var delta = quantity - current;
+                if (delta != 0)
+                {
+                    db.StockChanges.Add(new StockChange
+                    {
+                        ItemId = id,
+                        Delta = delta,
+                        Kind = ChangeKind.Correction,
+                        OccurredAt = DateTime.Now,
+                    });
+                }
+            }
 
             await db.SaveChangesAsync();
             return Results.Ok((await LoadAsync(db, includeArchived: true)).First(i => i.Id == id));

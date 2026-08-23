@@ -35,14 +35,19 @@ public record CreateItemRequest(
     DateOnly? AddedOn,
     string? Notes);
 
-/// <summary>All fields optional — only the ones supplied are changed.</summary>
+/// <summary>
+/// All fields optional — only the ones supplied are changed. Quantity is not
+/// a stored column (see StockChange), so setting it appends a Correction row
+/// bringing the ledger to that exact number rather than writing it directly.
+/// </summary>
 public record UpdateItemRequest(
     string? Name,
     int? CategoryId,
     int? LocationId,
     int? UnitId,
     DateOnly? AddedOn,
-    string? Notes);
+    string? Notes,
+    int? Quantity);
 
 public record AdjustStockRequest(int Delta, string? Note);
 

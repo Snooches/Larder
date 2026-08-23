@@ -19,6 +19,10 @@ const state = {
   // recolour in Settings is reflected immediately and a deleted category
   // makes the filter self-clear instead of showing something broken.
   categoryFilter: null,
+  // The item id currently being edited, or null. renderAdd() reuses the same
+  // form for both add and edit — when set, it pre-fills from state.items and
+  // the submit handler PATCHes instead of POSTing.
+  editingId: null,
   // Frozen display order for the Stock list — an array of item ids. Only
   // recomputed on a "fresh" load (tab switch, page load), never on the
   // refresh that follows a stock tap, so emptying an item doesn't yank it
@@ -198,7 +202,7 @@ function itemRow(item) {
     <div class="row" data-kind="${esc(item.locationKind)}" style="--cat:${esc(item.categoryColour)}">
       ${leftButton}
       <div class="row-main" data-act="expand" data-id="${id}">
-        <div class="row-name">${esc(item.name)}</div>
+        <button class="row-name" data-act="edit-item" data-id="${id}">${esc(item.name)}</button>
         <div class="row-meta">
           <button class="chip" data-act="filter-category" data-cat-id="${item.categoryId}">${esc(item.categoryName)}</button>
           <span>${esc(t('row.addedAgo', { age: formatAge(item.ageDays) }))}</span>
@@ -272,29 +276,51 @@ function renderStock() {
     ${g.items.map(itemRow).join('')}`).join('');
 }
 
+/**
+ * Doubles as the edit form: state.editingId != null pre-fills from the
+ * matching item in state.items. Unit is deliberately not editable here —
+ * unlike whole-units-vs-halves (a clean ×2 relationship), two arbitrary
+ * units have no principled conversion between them, so changing an item's
+ * unit stays out of scope. Everything else (name, category, location,
+ * notes, current stock) is.
+ */
 function renderAdd() {
+  const editing = state.editingId != null ? state.items.find((i) => i.id === state.editingId) : null;
+
   const cats = state.categories.map((c) =>
-    `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+    `<option value="${c.id}" ${editing && c.id === editing.categoryId ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
   const locations = state.locations.map((l) =>
-    `<option value="${l.id}">${esc(l.name)}</option>`).join('');
-  const units = state.units.map((u) =>
-    `<option value="${u.id}">${esc(u.name)} (${esc(u.abbreviation)})</option>`).join('');
+    `<option value="${l.id}" ${editing && l.id === editing.locationId ? 'selected' : ''}>${esc(l.name)}</option>`).join('');
 
-  return `
-    <form id="add-form" autocomplete="off">
-      <label for="f-name">${esc(t('add.whatIsIt'))}</label>
-      <input id="f-name" required maxlength="120" placeholder="${esc(t('add.namePlaceholder'))}">
-
-      <div class="grid2">
+  const qtyField = editing ? `
+        <div>
+          <label for="f-qty">${esc(t('edit.currentStock'))}</label>
+          <input id="f-qty" type="number" min="0" step="${editing.unitAllowsPartial ? '0.5' : '1'}"
+                 value="${editing.unitAllowsPartial ? editing.quantity / 2 : editing.quantity}" inputmode="decimal" required>
+        </div>
+        <div>
+          <label>${esc(t('add.unit'))}</label>
+          <div class="unit-readout">${esc(editing.unitName)} (${esc(editing.unitAbbreviation)})</div>
+        </div>` : `
         <div>
           <label for="f-qty">${esc(t('add.howMuch'))}</label>
           <input id="f-qty" type="number" min="0" step="1" value="1" inputmode="numeric" required>
         </div>
         <div>
           <label for="f-unit">${esc(t('add.unit'))}</label>
-          <select id="f-unit">${units}</select>
-        </div>
-      </div>
+          <select id="f-unit">${state.units.map((u) =>
+            `<option value="${u.id}">${esc(u.name)} (${esc(u.abbreviation)})</option>`).join('')}</select>
+        </div>`;
+
+  return `
+    <form id="add-form" autocomplete="off" data-editing-id="${editing ? editing.id : ''}">
+      ${editing ? `<h2 class="form-heading">${esc(t('edit.heading'))}</h2>` : ''}
+
+      <label for="f-name">${esc(t('add.whatIsIt'))}</label>
+      <input id="f-name" required maxlength="120" placeholder="${esc(t('add.namePlaceholder'))}"
+             value="${editing ? esc(editing.name) : ''}">
+
+      <div class="grid2">${qtyField}</div>
 
       <label for="f-cat">${esc(t('add.category'))}</label>
       <select id="f-cat">${cats}</select>
@@ -303,10 +329,10 @@ function renderAdd() {
       <select id="f-location">${locations}</select>
 
       <label for="f-notes">${esc(t('add.notes'))}</label>
-      <textarea id="f-notes" maxlength="1000" placeholder="${esc(t('add.notesPlaceholder'))}"></textarea>
+      <textarea id="f-notes" maxlength="1000" placeholder="${esc(t('add.notesPlaceholder'))}">${editing ? esc(editing.notes ?? '') : ''}</textarea>
 
       <div id="add-error" class="field-error"></div>
-      <button class="primary" type="submit">${esc(t('add.submit'))}</button>
+      <button class="primary" type="submit">${esc(t(editing ? 'edit.save' : 'add.submit'))}</button>
     </form>`;
 }
 
@@ -445,6 +471,7 @@ document.addEventListener('click', async (e) => {
   if (nav) {
     state.view = nav.dataset.nav;
     state.expandedId = null;
+    state.editingId = null; // the + icon always opens a blank form, never a stale edit
     if (state.view === 'add' || state.view === 'settings') { await loadCatalog(); render(); }
     else await refresh(true);
     return;
@@ -494,6 +521,13 @@ document.addEventListener('click', async (e) => {
     case 'inc': await adjust(id, step); break;
     case 'dec': await adjust(id, -step); break;
     case 'expand': await expand(id); break;
+    case 'edit-item':
+      state.editingId = id;
+      state.expandedId = null;
+      state.view = 'add';
+      await loadCatalog();
+      render();
+      break;
     case 'filter-category':
       state.categoryFilter = Number(btn.dataset.catId);
       render();
@@ -536,6 +570,36 @@ document.addEventListener('input', (e) => {
 document.addEventListener('submit', async (e) => {
   if (e.target.id === 'add-form') {
     e.preventDefault();
+
+    const editingId = e.target.dataset.editingId ? Number(e.target.dataset.editingId) : null;
+
+    if (editingId) {
+      const editing = state.items.find((i) => i.id === editingId);
+      const enteredQty = Number($('#f-qty').value);
+      // Same real-to-ledger conversion as everywhere else — the field shows
+      // and accepts the real quantity (which can be X.5 for a unit that
+      // allows partial removal), the wire format is always raw halves.
+      const quantity = Math.round(editing?.unitAllowsPartial ? enteredQty * 2 : enteredQty);
+
+      const payload = {
+        name: $('#f-name').value,
+        categoryId: Number($('#f-cat').value),
+        locationId: Number($('#f-location').value),
+        notes: $('#f-notes').value || null,
+        quantity,
+      };
+
+      try {
+        await api(`/api/items/${editingId}`, { method: 'PATCH', body: JSON.stringify(payload) });
+        say(t('status.saved'));
+        state.view = 'stock';
+        state.editingId = null;
+        await refresh(true);
+      } catch (err) {
+        $('#add-error').textContent = err.message;
+      }
+      return;
+    }
 
     const unitId = Number($('#f-unit').value);
     const unit = state.units.find((u) => u.id === unitId);

@@ -198,7 +198,17 @@ main { padding: 16px; max-width: 720px; margin: 0 auto; }
 }
 
 .row-main { flex: 1; min-width: 0; cursor: pointer; }
-.row-name { font-weight: 600; letter-spacing: .1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* A <button> — tap the title to edit the item. Reset to look identical to
+   the plain text it used to be, since only its behaviour is new. */
+.row-name {
+  display: block; width: 100%; text-align: left;
+  border: 0; background: none; padding: 0; margin: 0; font: inherit; color: inherit;
+  font-weight: 600; letter-spacing: .1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  cursor: pointer;
+}
+.row-name:active { color: var(--accent-2); }
+
 .row-meta { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 7px; margin-top: 4px; flex-wrap: wrap; }
 
 /* A <button> — tap to filter Stock down to this category. */
@@ -295,6 +305,10 @@ main { padding: 16px; max-width: 720px; margin: 0 auto; }
 
 /* --------------------------------------------------------- forms & buttons */
 
+.form-heading {
+  margin: 0 0 18px; font-size: 15px; font-weight: 700; color: var(--text); letter-spacing: .2px;
+}
+
 label { display: block; margin: 15px 0 6px; font-size: 13px; color: var(--muted); font-weight: 650; letter-spacing: .3px; }
 
 input, select, textarea {
@@ -304,6 +318,14 @@ input, select, textarea {
   border: 1px solid var(--hairline); border-radius: 12px;
   box-shadow: 0 1px 0 rgba(255, 255, 255, .05) inset;
   transition: border-color .15s ease, box-shadow .15s ease;
+}
+
+/* Where a <select> would be in Add — unit is fixed once an item exists. */
+.unit-readout {
+  display: flex; align-items: center;
+  min-height: var(--tap); padding: 11px 13px;
+  color: var(--muted); background: rgba(255, 255, 255, .03);
+  border: 1px solid var(--hairline); border-radius: 12px;
 }
 input:focus, select:focus, textarea:focus {
   outline: none; border-color: var(--accent);

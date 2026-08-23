@@ -99,6 +99,24 @@ category in Settings while its filter is active shows up immediately, and
 if the category gets deleted outright the filter silently clears itself
 next render instead of pointing at nothing.
 
+**Tapping an item's title opens an edit view — the same form Add uses.**
+`state.editingId` tells `renderAdd()` to pre-fill from `state.items` and the
+submit handler to `PATCH` instead of `POST`. Name, category, location,
+notes, and current stock are all editable; **unit is deliberately not**.
+Category and location are simple reassignments with no numeric
+consequences, but two arbitrary units have no principled conversion between
+them the way whole-units-to-halves did for `AllowsPartial` — there's no
+sensible answer to "6 Dosen become how many Säcke."
+
+Current stock isn't a stored column, so editing it works the same way the
+`AllowsPartial` recalculation does: the backend appends one `Correction`
+`StockChange` bringing the ledger to the requested total (skipped entirely
+if the value didn't actually change, so re-saving a form doesn't pollute
+history with no-op rows). The field shows and accepts the *real* quantity
+(possibly `X.5` for a unit that allows partial removal) and converts to raw
+halves before it hits the wire, same as everywhere else that touches
+quantity.
+
 ## Running it locally
 
 Requires the .NET 10 SDK:
@@ -209,7 +227,7 @@ household; rename or replace any of it from Settings.
 | `GET` | `/api/items` | `?includeEmpty=true` also returns items at zero |
 | `GET` | `/api/items/{id}` | Item plus full movement history |
 | `POST` | `/api/items` | Initial quantity becomes the first log entry |
-| `PATCH` | `/api/items/{id}` | Only the supplied fields change |
+| `PATCH` | `/api/items/{id}` | Only the supplied fields change. `quantity` corrects the ledger, doesn't overwrite it |
 | `POST` | `/api/items/{id}/stock` | `{ "delta": -1 }`. Refuses to go negative |
 | `DELETE` | `/api/items/{id}/stock/latest` | Undo the last movement |
 | `DELETE` | `/api/items/{id}` | Archives; `?purge=true` really deletes |
