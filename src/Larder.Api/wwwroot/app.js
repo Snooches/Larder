@@ -156,9 +156,11 @@ async function refresh(fresh = false) {
 function renderChrome() {
   const brand = $('[data-nav="stock"]');
   const addBtn = $('[data-nav="add"]');
+  const shoppingBtn = $('[data-nav="shopping"]');
   const settingsBtn = $('[data-nav="settings"]');
   if (brand) brand.title = t('tabs.stock');
   if (addBtn) addBtn.setAttribute('aria-label', t('tabs.add'));
+  if (shoppingBtn) shoppingBtn.setAttribute('aria-label', t('tabs.shopping'));
   if (settingsBtn) settingsBtn.setAttribute('aria-label', t('tabs.settings'));
   document.querySelectorAll('.lang-btn').forEach((lb) =>
     lb.classList.toggle('active', lb.dataset.locale === getLocale()));
@@ -171,6 +173,7 @@ function render() {
   const view = $('#view');
   if (state.view === 'add') view.innerHTML = renderAdd();
   else if (state.view === 'settings') view.innerHTML = renderSettings();
+  else if (state.view === 'shopping') view.innerHTML = renderShoppingList();
   else view.innerHTML = renderStock();
 }
 
@@ -205,10 +208,14 @@ function itemRow(item) {
         <button class="row-name" data-act="edit-item" data-id="${id}">${esc(item.name)}</button>
         <div class="row-meta">
           <button class="chip" data-act="filter-category" data-cat-id="${item.categoryId}">${esc(item.categoryName)}</button>
-          <span>${esc(t('row.addedAgo', { age: formatAge(item.ageDays) }))}</span>
         </div>
       </div>
-      <div class="qty">${esc(qty.text)}${openedBadge}<small>${esc(item.locationName)}</small></div>
+      <div class="qty-col">
+        <div class="qty">${esc(qty.text)}${openedBadge}</div>
+        <button class="shop-add" data-act="add-to-shopping-list" data-id="${id}" aria-label="${esc(t('shopping.addAria'))}">
+          +<svg aria-hidden="true"><use href="#cart"/></svg>
+        </button>
+      </div>
       <button class="step" data-act="inc" data-id="${id}" data-step="${incStep}" aria-label="+">+</button>
     </div>
     ${detail}`;
@@ -274,6 +281,58 @@ function renderStock() {
   return search + filterPill + groups.map((g) => `
     <div class="location-head" data-kind="${esc(g.kind)}">${kindIcon(g.kind)}${esc(g.name)}</div>
     ${g.items.map(itemRow).join('')}`).join('');
+}
+
+/**
+ * RestockAmount > 0 is the entire membership test — there's no separate
+ * on/off flag (see Item.RestockAmount on the backend), so an item falls off
+ * this list the instant its amount reaches zero, whether that happened via
+ * the stepper here or the remove button.
+ */
+function renderShoppingList() {
+  const items = state.items.filter((i) => i.restockAmount > 0);
+
+  if (!items.length) {
+    return `<div class="empty">${emptyIcon}${esc(t('shopping.empty'))}</div>`;
+  }
+
+  const rows = items.map((item) => `
+    <div class="shop-row">
+      <div class="shop-name">${esc(item.name)}</div>
+      <div class="shop-amount">
+        <button class="step" data-act="shopping-dec" data-id="${item.id}" aria-label="-">−</button>
+        <span>${item.restockAmount}</span>
+        <button class="step" data-act="shopping-inc" data-id="${item.id}" aria-label="+">+</button>
+      </div>
+      <button class="shop-remove" data-act="shopping-remove" data-id="${item.id}" aria-label="${esc(t('shopping.removeAria'))}">×</button>
+    </div>`).join('');
+
+  return `
+    <div class="shop-actions">
+      <button class="primary" data-act="shopping-copy">${esc(t('shopping.copy'))}</button>
+      <button class="small danger" data-act="shopping-clear">${esc(t('shopping.clear'))}</button>
+    </div>
+    ${rows}`;
+}
+
+/**
+ * navigator.clipboard.writeText requires a secure context (HTTPS/localhost),
+ * same restriction that ruled out service workers — this app is plain HTTP
+ * on the LAN on purpose. document.execCommand('copy') is deprecated but
+ * still universally supported and works fine over plain HTTP off a user
+ * gesture, so it's the one that actually works here.
+ */
+function copyToClipboard(text) {
+  const box = document.createElement('textarea');
+  box.value = text;
+  box.style.position = 'fixed';
+  box.style.opacity = '0';
+  document.body.appendChild(box);
+  box.focus();
+  box.select();
+  const ok = document.execCommand('copy');
+  box.remove();
+  return ok;
 }
 
 /**
@@ -535,6 +594,56 @@ document.addEventListener('click', async (e) => {
     case 'clear-category-filter':
       state.categoryFilter = null;
       render();
+      break;
+    case 'add-to-shopping-list':
+      try {
+        const updated = await api(`/api/items/${id}/restock`, { method: 'POST', body: JSON.stringify({ delta: 1 }) });
+        const idx = state.items.findIndex((i) => i.id === id);
+        if (idx !== -1) state.items[idx] = updated;
+        say(t('status.onShoppingList', { name: updated.name, amount: updated.restockAmount }));
+      } catch (err) { say(err.message, true); }
+      break;
+    case 'shopping-inc':
+    case 'shopping-dec':
+      try {
+        const updated = await api(`/api/items/${id}/restock`, {
+          method: 'POST',
+          body: JSON.stringify({ delta: act === 'shopping-inc' ? 1 : -1 }),
+        });
+        const idx = state.items.findIndex((i) => i.id === id);
+        if (idx !== -1) state.items[idx] = updated;
+        render();
+      } catch (err) { say(err.message, true); }
+      break;
+    case 'shopping-remove': {
+      const current = state.items.find((i) => i.id === id);
+      if (!current) return;
+      try {
+        const updated = await api(`/api/items/${id}/restock`, {
+          method: 'POST',
+          body: JSON.stringify({ delta: -current.restockAmount }),
+        });
+        const idx = state.items.findIndex((i) => i.id === id);
+        if (idx !== -1) state.items[idx] = updated;
+        render();
+      } catch (err) { say(err.message, true); }
+      break;
+    }
+    case 'shopping-copy': {
+      const lines = state.items.filter((i) => i.restockAmount > 0)
+        .map((i) => `${i.restockAmount}x ${i.name}`);
+      const ok = copyToClipboard(lines.join('\n'));
+      say(ok ? t('shopping.copied') : t('shopping.copyFailed'), !ok);
+      break;
+    }
+    case 'shopping-clear':
+      if (!confirm(t('shopping.confirmClear'))) return;
+      try {
+        await api('/api/items/shopping-list/clear', { method: 'POST' });
+        state.items.forEach((i) => { i.restockAmount = 0; });
+        say(t('status.deleted'));
+        render();
+      } catch (err) { say(err.message, true); }
       break;
     case 'undo':
       try {

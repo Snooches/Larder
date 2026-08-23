@@ -108,6 +108,29 @@ consequences, but two arbitrary units have no principled conversion between
 them the way whole-units-to-halves did for `AllowsPartial` — there's no
 sensible answer to "6 Dosen become how many Säcke."
 
+**The shopping list is one integer, not a flag plus a count.** Tapping the
+"+cart" button on a Stock row increments `Item.RestockAmount`; there is no
+separate boolean for "is this on the list" because there's nothing it would
+mean that `RestockAmount > 0` doesn't already say. Repeated taps just add up
+— useful when you notice you're low on something and again a week later
+before you've actually restocked. Removing an item from the list (or
+clearing the whole list) is nothing more than setting the amount back to
+zero, which is also why it's a plain `POST .../restock` with a `delta`
+rather than a `PATCH` with an absolute value: two taps from two different
+views, or a retried request on a flaky phone connection, add up correctly
+instead of one clobbering the other. The added-date and location that used
+to sit on every Stock card were dropped once the list started needing room
+for this button — they're still in the API response, just not shown there.
+
+**Copying the shopping list uses the deprecated `execCommand('copy')`, not
+the Clipboard API.** `navigator.clipboard.writeText()` requires a secure
+context (HTTPS or `localhost`) — the same restriction that ruled out the
+service worker earlier — and this app is deliberately plain HTTP on the
+LAN. `execCommand('copy')` is old enough to be marked obsolete in the spec,
+but every relevant browser still supports it, and unlike the modern API it
+works with a plain user click over plain HTTP. Each line is formatted as
+`{amount}x {name}` so it pastes straight into most phone shopping-list apps.
+
 Current stock isn't a stored column, so editing it works the same way the
 `AllowsPartial` recalculation does: the backend appends one `Correction`
 `StockChange` bringing the ledger to the requested total (skipped entirely
@@ -229,6 +252,8 @@ household; rename or replace any of it from Settings.
 | `POST` | `/api/items` | Initial quantity becomes the first log entry |
 | `PATCH` | `/api/items/{id}` | Only the supplied fields change. `quantity` corrects the ledger, doesn't overwrite it |
 | `POST` | `/api/items/{id}/stock` | `{ "delta": -1 }`. Refuses to go negative |
+| `POST` | `/api/items/{id}/restock` | `{ "delta": 1 }` on the shopping-list amount. Clamps at 0 instead of refusing |
+| `POST` | `/api/items/shopping-list/clear` | Zeroes every item's shopping-list amount in one round trip |
 | `DELETE` | `/api/items/{id}/stock/latest` | Undo the last movement |
 | `DELETE` | `/api/items/{id}` | Archives; `?purge=true` really deletes |
 | `GET`/`POST`/`PATCH`/`DELETE` | `/api/locations` | `DELETE` refuses while items remain |

@@ -25,6 +25,14 @@ public class Item
 
     public string? Notes { get; set; }
 
+    /// <summary>
+    /// How many to buy next shopping trip. Zero means "not on the list" —
+    /// there is no separate on/off flag, tapping the shopping-list button
+    /// just increments this, and it falling back to zero is what drops the
+    /// item off the list again.
+    /// </summary>
+    public int RestockAmount { get; set; }
+
     // See StockChange.OccurredAt for why these are DateTime and not DateTimeOffset.
     public DateTime CreatedAt { get; set; }
 

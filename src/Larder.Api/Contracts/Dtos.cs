@@ -20,7 +20,8 @@ public record ItemDto(
     DateOnly AddedOn,
     string? Notes,
     int AgeDays,
-    bool IsArchived);
+    bool IsArchived,
+    int RestockAmount);
 
 public record ItemDetailDto(ItemDto Item, IReadOnlyList<StockChangeDto> History);
 
@@ -50,6 +51,13 @@ public record UpdateItemRequest(
     int? Quantity);
 
 public record AdjustStockRequest(int Delta, string? Note);
+
+/// <summary>
+/// Adds (or, with a negative delta, removes) from the shopping-list amount.
+/// Clamped at zero rather than refused — unlike stock, there is no "invalid"
+/// negative request here, going below zero just means "take it off the list".
+/// </summary>
+public record RestockRequest(int Delta);
 
 // --- Locations -----------------------------------------------------------
 

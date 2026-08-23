@@ -197,6 +197,29 @@ public static class ItemEndpoints
             return Results.Ok((await LoadAsync(db, includeArchived: true)).First(i => i.Id == id));
         });
 
+        // The shopping-list "+ cart" tap: additive rather than a set, so two
+        // taps from two different views (or a slow connection retried) never
+        // clobbers a value someone already bumped — same reasoning as the
+        // stock delta endpoint above.
+        g.MapPost("/{id:int}/restock", async (int id, RestockRequest req, LarderDbContext db) =>
+        {
+            var item = await db.Items.FindAsync(id);
+            if (item is null) return Results.NotFound();
+
+            item.RestockAmount = Math.Max(0, item.RestockAmount + req.Delta);
+            await db.SaveChangesAsync();
+            return Results.Ok((await LoadAsync(db, includeArchived: true)).First(i => i.Id == id));
+        });
+
+        // "I'm heading to the store" — zeroes every item's amount in one
+        // round trip rather than one request per item on what might be a
+        // flaky phone connection.
+        g.MapPost("/shopping-list/clear", async (LarderDbContext db) =>
+        {
+            await db.Items.Where(i => i.RestockAmount > 0).ExecuteUpdateAsync(s => s.SetProperty(i => i.RestockAmount, 0));
+            return Results.NoContent();
+        });
+
         // Archive by default; ?purge=true really deletes, history and all.
         g.MapDelete("/{id:int}", async (int id, LarderDbContext db, bool purge = false) =>
         {
@@ -238,6 +261,7 @@ public static class ItemEndpoints
                 i.AddedOn,
                 i.Notes,
                 i.ArchivedAt,
+                i.RestockAmount,
                 // Cast to int? so an item with no movements yet sums to NULL -> 0
                 // instead of throwing on the empty aggregate.
                 Quantity = i.Changes.Sum(c => (int?)c.Delta) ?? 0,
@@ -251,7 +275,8 @@ public static class ItemEndpoints
             r.UnitId, r.UnitName, r.UnitAbbreviation, r.UnitStepSize, r.UnitAllowsPartial,
             r.Quantity, r.AddedOn, r.Notes,
             AgeDays: today.DayNumber - r.AddedOn.DayNumber,
-            IsArchived: r.ArchivedAt is not null))];
+            IsArchived: r.ArchivedAt is not null,
+            r.RestockAmount))];
     }
 
     private static DateOnly Today() => DateOnly.FromDateTime(DateTime.Now);

@@ -12,6 +12,7 @@ const DICT = {
   en: {
     'tabs.stock': 'Stock',
     'tabs.add': 'Add',
+    'tabs.shopping': 'Shopping list',
     'tabs.settings': 'Settings',
 
     'search.placeholder': 'Search the larder…',
@@ -50,6 +51,15 @@ const DICT = {
     'edit.currentStock': 'Current stock',
     'edit.save': 'Save changes',
 
+    'shopping.addAria': 'Add to shopping list',
+    'shopping.removeAria': 'Remove from shopping list',
+    'shopping.empty': 'Nothing on the shopping list yet.',
+    'shopping.copy': 'Copy to clipboard',
+    'shopping.copied': 'Copied to clipboard',
+    'shopping.copyFailed': 'Could not copy to clipboard.',
+    'shopping.clear': 'Clear list',
+    'shopping.confirmClear': 'Clear the whole shopping list?',
+
     'status.added': 'Added',
     'status.removed': 'Taken out',
     'status.reverted': 'Reverted',
@@ -57,6 +67,7 @@ const DICT = {
     'status.saved': 'Saved',
     'status.deleted': 'Deleted',
     'status.itemAdded': '{name} added',
+    'status.onShoppingList': '{name} on the shopping list ({amount}x)',
 
     'settings.locations': 'Storage locations',
     'settings.categories': 'Categories',
@@ -102,6 +113,7 @@ const DICT = {
   de: {
     'tabs.stock': 'Vorrat',
     'tabs.add': 'Hinzufügen',
+    'tabs.shopping': 'Einkaufszettel',
     'tabs.settings': 'Einstellungen',
 
     'search.placeholder': 'Vorrat durchsuchen…',
@@ -140,6 +152,15 @@ const DICT = {
     'edit.currentStock': 'Aktueller Bestand',
     'edit.save': 'Änderungen speichern',
 
+    'shopping.addAria': 'Zum Einkaufszettel hinzufügen',
+    'shopping.removeAria': 'Vom Einkaufszettel entfernen',
+    'shopping.empty': 'Der Einkaufszettel ist noch leer.',
+    'shopping.copy': 'In die Zwischenablage kopieren',
+    'shopping.copied': 'In die Zwischenablage kopiert',
+    'shopping.copyFailed': 'Kopieren in die Zwischenablage nicht möglich.',
+    'shopping.clear': 'Liste leeren',
+    'shopping.confirmClear': 'Den gesamten Einkaufszettel leeren?',
+
     'status.added': 'Hinzugefügt',
     'status.removed': 'Entnommen',
     'status.reverted': 'Zurückgesetzt',
@@ -147,6 +168,7 @@ const DICT = {
     'status.saved': 'Gespeichert',
     'status.deleted': 'Gelöscht',
     'status.itemAdded': '{name} hinzugefügt',
+    'status.onShoppingList': '{name} auf dem Einkaufszettel ({amount}x)',
 
     'settings.locations': 'Lagerorte',
     'settings.categories': 'Kategorien',

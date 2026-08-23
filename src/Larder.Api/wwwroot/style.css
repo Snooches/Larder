@@ -253,8 +253,19 @@ main { padding: 16px; max-width: 720px; margin: 0 auto; }
 }
 .filter-pill button:active { background: rgba(0, 0, 0, .4); }
 
+.qty-col { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; flex: none; }
 .qty { min-width: 74px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; letter-spacing: .2px; }
-.qty small { display: block; font-size: 10.5px; color: var(--muted); font-weight: 500; letter-spacing: .3px; margin-top: 2px; }
+
+/* The "+cart" tap on a Stock row — additive, not a toggle (see
+   Item.RestockAmount), so it never needs to show a pressed/active state. */
+.shop-add {
+  display: flex; align-items: center; gap: 3px;
+  border: 1px solid var(--hairline); border-radius: 8px;
+  padding: 3px 7px; font-size: 11px; font-weight: 650;
+  background: rgba(255, 255, 255, .04); color: var(--muted); cursor: pointer;
+}
+.shop-add:active { background: linear-gradient(180deg, var(--accent-2), var(--accent)); color: #241a0f; border-color: transparent; }
+.shop-add svg { width: 12px; height: 12px; }
 
 /* A container sitting opened with roughly half its contents left. */
 .qty-opened {
@@ -314,6 +325,28 @@ main { padding: 16px; max-width: 720px; margin: 0 auto; }
 .hist .pos { color: var(--mint); font-weight: 700; font-variant-numeric: tabular-nums; }
 .hist .when { color: var(--muted); }
 .detail-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 13px; }
+
+/* ------------------------------------------------------------ shopping list */
+
+.shop-actions { display: flex; gap: 8px; margin-bottom: 14px; }
+.shop-actions .primary { width: auto; flex: 1; margin-top: 0; min-height: 46px; }
+
+.shop-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 11px 13px; margin-bottom: 9px;
+  border-radius: var(--radius); border: 1px solid var(--hairline);
+  background: var(--surface); box-shadow: var(--shadow), 0 1px 0 var(--hairline-hi) inset;
+}
+.shop-name { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shop-amount { display: flex; align-items: center; gap: 8px; flex: none; }
+.shop-amount span { min-width: 1.4em; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.shop-amount .step { width: 34px; height: 34px; font-size: 19px; }
+.shop-remove {
+  width: 30px; height: 30px; flex: none; display: grid; place-items: center;
+  border: 0; border-radius: 999px; background: rgba(217, 97, 74, .12); color: var(--danger);
+  font-size: 16px; line-height: 1; cursor: pointer;
+}
+.shop-remove:active { background: var(--danger); color: #fff; }
 
 /* --------------------------------------------------------- forms & buttons */
 
