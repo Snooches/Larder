@@ -29,7 +29,17 @@ using (var scope = app.Services.CreateScope())
 }
 
 app.UseDefaultFiles();
-app.UseStaticFiles();
+
+// No build step means no hashed/versioned filenames, so browsers have no
+// signal that app.js/style.css changed between deploys other than actually
+// asking. Without this, phones cache the shell heuristically and can keep
+// replaying an old bundle across several redeploys while it silently misses
+// every fix pushed since. "no-cache" still allows caching, it just forces a
+// conditional revalidation (cheap 304s) on every load instead of trusting it.
+app.UseStaticFiles(new StaticFileOptions
+{
+    OnPrepareResponse = ctx => ctx.Context.Response.Headers.CacheControl = "no-cache",
+});
 
 app.MapItemEndpoints();
 app.MapCatalogEndpoints();
