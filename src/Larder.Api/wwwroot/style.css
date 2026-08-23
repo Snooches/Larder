@@ -38,6 +38,18 @@
 
 * { box-sizing: border-box; }
 
+/* Every interactive element in this app is a real <button> for accessibility
+   (brand/logo, icon buttons, category chips, item titles, +/- steps, ...).
+   Without this reset, mobile browsers — Android Chrome especially — paint
+   native OS button chrome (a grey box, extra padding, a tap-flash overlay)
+   on top of or instead of the custom styling below, which looks broken even
+   though every individual class is correct. */
+button {
+  appearance: none; -webkit-appearance: none; -moz-appearance: none;
+  font-family: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
 body {
   margin: 0;
   min-height: 100vh;
