@@ -130,6 +130,22 @@ but every relevant browser still supports it, and unlike the modern API it
 works with a plain user click over plain HTTP. Each line is formatted as
 `{amount}x {name}` so it pastes straight into most phone shopping-list apps.
 
+**Scanning a barcode finds an item; it never changes stock by itself.** Most of
+the time the item already exists and only its amount changes, in either
+direction, so the scanner replaces typing a name, nothing more. That avoids an
+"in or out" mode that could be set wrong, and makes a double scan harmless.
+Barcodes are learned: the first scan of a product asks which item it is, and
+`Barcode` remembers the answer. One item can have many codes (two brands of the
+same rice), one code belongs to one item, and picking a different item moves it.
+Scanning an archived item offers to bring it back instead of starting a duplicate.
+
+**The barcode decoder is vendored, and always used.** `wwwroot/vendor/zxing` is
+[zxing-wasm](https://github.com/Sec-ant/zxing-wasm) (MIT), the unmodified reader
+build from the npm package. Browsers' own `BarcodeDetector` is missing on desktop
+and patchy on Android; one decoder means one behaviour to test. It's fetched only
+when the scanner is opened. To update it, replace both files and the version in
+the two paths at the top of `scanner.js`.
+
 Current stock isn't a stored column, so editing it works the same way the
 `AllowsPartial` recalculation does: the backend appends one `Correction`
 `StockChange` bringing the ledger to the requested total (skipped entirely
@@ -226,6 +242,7 @@ Certificates renew automatically. If one doesn't appear, check
 | `StockChange` | One signed movement. The sum of these is the current stock. |
 | `Location` | A physical place — a freezer basket, a pantry shelf. Has a `StorageKind`. |
 | `Category` | Food type and its UI colour. |
+| `Barcode` | A product code matched to an item. Several can point at the same one. |
 | `Unit` | Unit of measure: name, abbreviation, step size, and whether it allows partial removal. |
 
 `Location.Kind` is deliberately just `Freezer` / `Pantry` — a bigger fixed set
@@ -275,13 +292,16 @@ household; rename or replace any of it from Settings.
 | --- | --- | --- |
 | `GET` | `/api/items` | `?includeEmpty=true` also returns items at zero |
 | `GET` | `/api/items/{id}` | Item plus full movement history |
-| `POST` | `/api/items` | Initial quantity becomes the first log entry |
+| `POST` | `/api/items` | Initial quantity becomes the first log entry. Optional `barcode` is matched to the new item |
 | `PATCH` | `/api/items/{id}` | Only the supplied fields change. `quantity` corrects the ledger, doesn't overwrite it |
 | `POST` | `/api/items/{id}/stock` | `{ "delta": -1 }`. Refuses to go negative |
 | `POST` | `/api/items/{id}/restock` | `{ "delta": 1 }` on the shopping-list amount. Clamps at 0 instead of refusing |
 | `POST` | `/api/items/shopping-list/clear` | Zeroes every item's shopping-list amount in one round trip |
 | `DELETE` | `/api/items/{id}/stock/latest` | Undo the last movement |
 | `DELETE` | `/api/items/{id}` | Archives; `?purge=true` really deletes |
+| `POST` | `/api/items/{id}/restore` | Un-archives |
+| `GET` | `/api/barcodes/{code}` | The matched item, or `item: null` if the code is unknown |
+| `PUT` | `/api/barcodes/{code}` | `{ "itemId": 1 }`. Matches the code, moving it if it belonged to another item |
 | `GET`/`POST`/`PATCH`/`DELETE` | `/api/locations` | `DELETE` refuses while items remain |
 | `GET`/`POST`/`PATCH`/`DELETE` | `/api/categories` | `DELETE` refuses while items remain |
 | `GET`/`POST`/`PATCH`/`DELETE` | `/api/units` | `DELETE` refuses while items remain |
@@ -298,4 +318,6 @@ Validation errors come back as `ProblemDetails` with short codes in `errors`
   frontend needs an IndexedDB cache and a queue for writes.
 - English and German only. Adding a third language means a new block in
   `i18n.js` — no other code changes.
+- Barcodes that shops print on weighed goods (cheese, meat) encode the weight or
+  price, so every packet has a different code and is asked about again.
 - No tests yet.

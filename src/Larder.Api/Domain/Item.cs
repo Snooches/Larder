@@ -43,4 +43,5 @@ public class Item
     public DateTime? ArchivedAt { get; set; }
 
     public List<StockChange> Changes { get; set; } = [];
+    public List<Barcode> Barcodes { get; set; } = [];
 }

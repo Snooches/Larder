@@ -10,6 +10,7 @@ public class LarderDbContext(DbContextOptions<LarderDbContext> options) : DbCont
     public DbSet<Location> Locations => Set<Location>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Unit> Units => Set<Unit>();
+    public DbSet<Barcode> Barcodes => Set<Barcode>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -62,6 +63,14 @@ public class LarderDbContext(DbContextOptions<LarderDbContext> options) : DbCont
                 .HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Cascade);
 
             e.HasIndex(x => new { x.ItemId, x.OccurredAt });
+        });
+
+        b.Entity<Barcode>(e =>
+        {
+            e.HasKey(x => x.Code);
+            e.Property(x => x.Code).HasMaxLength(13);
+            e.HasOne(x => x.Item).WithMany(i => i.Barcodes)
+                .HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Cascade);
         });
 
         SeedData.Apply(b);

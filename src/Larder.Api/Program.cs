@@ -43,6 +43,7 @@ app.UseStaticFiles(new StaticFileOptions
 
 app.MapItemEndpoints();
 app.MapCatalogEndpoints();
+app.MapBarcodeEndpoints();
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }));
 
 // Any unmatched non-API path falls back to the SPA shell.

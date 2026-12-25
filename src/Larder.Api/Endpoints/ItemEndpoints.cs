@@ -50,6 +50,10 @@ public static class ItemEndpoints
             if (!await db.Units.AnyAsync(u => u.Id == req.UnitId))
                 return Results.ValidationProblem(Problem("unitId", "unit_unknown"));
 
+            var barcode = Barcode.Normalise(req.Barcode);
+            if (req.Barcode is not null && barcode is null)
+                return Results.ValidationProblem(Problem("barcode", "barcode_invalid"));
+
             var now = DateTime.Now;
             var item = new Item
             {
@@ -77,6 +81,16 @@ public static class ItemEndpoints
             }
 
             db.Items.Add(item);
+
+            // Saved together with the item, so a scanned product never ends up
+            // created but unmatched. Moves the code if another item had it.
+            if (barcode is not null)
+            {
+                var existing = await db.Barcodes.FindAsync(barcode);
+                if (existing is null) item.Barcodes.Add(new Barcode { Code = barcode });
+                else existing.Item = item;
+            }
+
             await db.SaveChangesAsync();
 
             var created = (await LoadAsync(db, includeArchived: true)).First(i => i.Id == item.Id);
@@ -220,6 +234,18 @@ public static class ItemEndpoints
             return Results.NoContent();
         });
 
+        // Scanning something that ran out and was archived brings it back with
+        // its history, rather than starting a duplicate.
+        g.MapPost("/{id:int}/restore", async (int id, LarderDbContext db) =>
+        {
+            var item = await db.Items.FindAsync(id);
+            if (item is null) return Results.NotFound();
+
+            item.ArchivedAt = null;
+            await db.SaveChangesAsync();
+            return Results.Ok((await LoadAsync(db, includeArchived: true)).First(i => i.Id == id));
+        });
+
         // Archive by default; ?purge=true really deletes, history and all.
         g.MapDelete("/{id:int}", async (int id, LarderDbContext db, bool purge = false) =>
         {
@@ -238,7 +264,7 @@ public static class ItemEndpoints
     /// Single projection used by every read path, so quantity is computed exactly
     /// one way. The sum happens in SQL; everything else is a straight column read.
     /// </summary>
-    private static async Task<List<ItemDto>> LoadAsync(LarderDbContext db, bool includeArchived)
+    internal static async Task<List<ItemDto>> LoadAsync(LarderDbContext db, bool includeArchived)
     {
         var rows = await db.Items
             .Where(i => includeArchived || i.ArchivedAt == null)

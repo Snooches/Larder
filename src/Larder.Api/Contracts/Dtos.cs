@@ -34,7 +34,8 @@ public record CreateItemRequest(
     int UnitId,
     int InitialQuantity,
     DateOnly? AddedOn,
-    string? Notes);
+    string? Notes,
+    string? Barcode);
 
 /// <summary>
 /// All fields optional — only the ones supplied are changed. Quantity is not
@@ -58,6 +59,13 @@ public record AdjustStockRequest(int Delta, string? Note);
 /// negative request here, going below zero just means "take it off the list".
 /// </summary>
 public record RestockRequest(int Delta);
+
+// --- Barcodes ------------------------------------------------------------
+
+/// <summary>Item is null when this code hasn't been matched to anything yet.</summary>
+public record BarcodeDto(string Code, ItemDto? Item);
+
+public record LinkBarcodeRequest(int ItemId);
 
 // --- Locations -----------------------------------------------------------
 

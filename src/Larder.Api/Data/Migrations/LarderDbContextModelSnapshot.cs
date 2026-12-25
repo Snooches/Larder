@@ -17,6 +17,22 @@ namespace Larder.Api.Data.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.11");
 
+            modelBuilder.Entity("Larder.Api.Domain.Barcode", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(13)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ItemId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Code");
+
+                    b.HasIndex("ItemId");
+
+                    b.ToTable("Barcodes");
+                });
+
             modelBuilder.Entity("Larder.Api.Domain.Category", b =>
                 {
                     b.Property<int>("Id")
@@ -301,6 +317,17 @@ namespace Larder.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Larder.Api.Domain.Barcode", b =>
+                {
+                    b.HasOne("Larder.Api.Domain.Item", "Item")
+                        .WithMany("Barcodes")
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Item");
+                });
+
             modelBuilder.Entity("Larder.Api.Domain.Item", b =>
                 {
                     b.HasOne("Larder.Api.Domain.Category", "Category")
@@ -346,6 +373,8 @@ namespace Larder.Api.Data.Migrations
 
             modelBuilder.Entity("Larder.Api.Domain.Item", b =>
                 {
+                    b.Navigation("Barcodes");
+
                     b.Navigation("Changes");
                 });
 

@@ -28,7 +28,28 @@ const state = {
   // refresh that follows a stock tap, so emptying an item doesn't yank it
   // to the bottom while you're still looking at the list.
   stockOrder: null,
+  scan: blankScan(),
+  // Set while the Add form was opened from the scanner: the code to save with
+  // the new item.
+  pendingBarcode: null,
+  // Where saving the form goes. The scanner sends people there and wants them
+  // back; everywhere else it's Stock.
+  returnTo: 'stock',
 };
+
+/** What the scan view is showing. `code` is null until something is scanned. */
+function blankScan() {
+  return {
+    code: null,
+    itemId: null,     // the matched item, looked up in state.items on render
+    archived: null,   // the matched item itself when archived, as state.items has no such rows
+    picking: false,   // choosing which item an unknown (or wrongly matched) code belongs to
+    query: '',
+    ready: false,     // camera running
+    error: null,      // a scan.error.* suffix
+    armedAt: 0,       // taps before this are ignored, see showScanResult()
+  };
+}
 
 // ---------------------------------------------------------------- utilities
 
@@ -171,6 +192,8 @@ function render() {
   renderChrome();
 
   const view = $('#view');
+  if (state.view === 'scan') { renderScan(view); return; }
+  Scanner.stop();
   if (state.view === 'add') view.innerHTML = renderAdd();
   else if (state.view === 'settings') view.innerHTML = renderSettings();
   else if (state.view === 'shopping') view.innerHTML = renderShoppingList();
@@ -257,8 +280,15 @@ function renderStock() {
   if (activeCat) items = items.filter((i) => i.categoryId === activeCat.id);
   if (q) items = items.filter((i) => i.name.toLowerCase().includes(q) || i.categoryName.toLowerCase().includes(q));
 
-  const search = `<input class="search" id="q" type="search" placeholder="${esc(t('search.placeholder'))}"
-                    value="${esc(state.query)}" autocomplete="off">`;
+  // Scanning is the quick alternative to typing here, hence right beside it.
+  const search = `
+    <div class="search-row">
+      <input class="search" id="q" type="search" placeholder="${esc(t('search.placeholder'))}"
+             value="${esc(state.query)}" autocomplete="off">
+      <button class="scan-btn" data-nav="scan" aria-label="${esc(t('scan.open'))}">
+        <svg aria-hidden="true"><use href="#scan"/></svg>
+      </button>
+    </div>`;
 
   const filterPill = activeCat ? `
     <div class="filter-pill" style="--cat:${esc(activeCat.colourHex)}">
@@ -283,6 +313,128 @@ function renderStock() {
   return search + filterPill + groups.map((g) => `
     <div class="location-head" data-kind="${esc(g.kind)}">${kindIcon(g.kind)}${esc(g.name)}</div>
     ${g.items.map(itemRow).join('')}`).join('');
+}
+
+/**
+ * Unlike every other view this one isn't rebuilt from scratch on each render:
+ * replacing the <video> would restart the camera on every tap. The shell is
+ * created once on entry and only the panel below it is redrawn.
+ */
+function renderScan(view) {
+  const s = state.scan;
+  if (!$('#scan-video')) {
+    view.innerHTML = `
+      <div class="scan-stage" id="scan-stage">
+        <video id="scan-video" playsinline muted></video>
+        <div class="scan-frame" aria-hidden="true"></div>
+        <button class="icon-btn scan-torch" id="scan-torch" data-act="scan-torch" hidden>
+          <svg aria-hidden="true"><use href="#torch"/></svg>
+        </button>
+      </div>
+      <div id="scan-panel"></div>`;
+    startCamera();
+  }
+
+  // Nothing to aim at while choosing an item, and a stray scan would pull the
+  // list away mid-choice.
+  Scanner.setPaused(s.picking);
+  $('#scan-stage').hidden = s.picking || !!s.error;
+  $('#scan-torch').hidden = !Scanner.hasTorch();
+  $('#scan-torch').setAttribute('aria-label', t('scan.torch'));
+  $('#scan-panel').innerHTML = renderScanPanel();
+}
+
+function renderScanPanel() {
+  const s = state.scan;
+  if (s.picking) return renderScanPicker();
+
+  const codeLine = `
+    <div class="scan-code"><span>${esc(s.code)}</span>
+      <button class="small" data-act="scan-relink">${esc(t('scan.wrongItem'))}</button>
+    </div>`;
+
+  if (s.archived) return `
+    <div class="scan-card">
+      <strong>${esc(s.archived.name)}</strong>
+      <p>${esc(t('scan.archived'))}</p>
+      <button class="primary" data-act="scan-restore" data-id="${s.archived.id}">${esc(t('scan.restore'))}</button>
+    </div>${codeLine}`;
+
+  const item = state.items.find((i) => i.id === s.itemId);
+  if (item) return itemRow(item) + codeLine;
+
+  if (s.error) return `
+    <div class="empty">${emptyIcon}${esc(t(`scan.error.${s.error}`))}<br>
+      <button class="small accent" data-act="scan-retry">${esc(t('scan.retry'))}</button>
+    </div>`;
+
+  return `<div class="scan-hint">${esc(t(s.ready ? 'scan.hint' : 'scan.starting'))}</div>`;
+}
+
+function renderScanPicker() {
+  const s = state.scan;
+  const q = s.query.trim().toLowerCase();
+  const matches = state.items
+    .filter((i) => i.name.toLowerCase().includes(q))
+    .sort((a, b) => a.name.localeCompare(b.name, getLocale()));
+
+  return `
+    <h2 class="form-heading">${esc(t('scan.which'))}</h2>
+    <div class="scan-code"><span>${esc(s.code)}</span></div>
+    <p class="scan-note">${esc(t('scan.whichHint'))}</p>
+    <input class="search" id="scan-q" type="search" placeholder="${esc(t('search.placeholder'))}"
+           value="${esc(s.query)}" autocomplete="off">
+    <div class="scan-actions">
+      <button class="small accent" data-act="scan-create">${esc(t('scan.createNew'))}</button>
+      <button class="small" data-act="scan-cancel">${esc(t('scan.cancel'))}</button>
+    </div>
+    ${matches.map((i) => `
+      <button class="pick-row" data-act="scan-link" data-id="${i.id}" data-kind="${esc(i.locationKind)}">
+        <span>${esc(i.name)}</span><small>${esc(i.locationName)}</small>
+      </button>`).join('') || `<div class="scan-hint">${esc(t('empty.noMatch'))}</div>`}`;
+}
+
+async function startCamera() {
+  const s = state.scan;
+  s.error = null;
+  s.ready = false;
+  try {
+    await Scanner.start($('#scan-video'), onScanned);
+    s.ready = true;
+  } catch (err) {
+    s.error = err.message;
+  }
+  if (state.view === 'scan') render();
+}
+
+async function onScanned(code) {
+  const s = Object.assign(state.scan, { code, itemId: null, archived: null, picking: false, query: '' });
+  state.expandedId = null;
+  render();
+  try {
+    const { item } = await api(`/api/barcodes/${code}`);
+    // Someone moved on to the next packet, or left, while this was loading.
+    if (state.view !== 'scan' || state.scan !== s || s.code !== code) return;
+    await showScanResult(item);
+  } catch (err) {
+    say(err.message, true);
+    if (s.code === code) { s.code = null; render(); }
+  }
+}
+
+/** `item` is null for a code that hasn't been matched to anything yet. */
+async function showScanResult(item) {
+  Object.assign(state.scan, {
+    itemId: item && !item.isArchived ? item.id : null,
+    archived: item?.isArchived ? item : null,
+    picking: !item,
+    // The card can change under a thumb that's already on its way down;
+    // without this that tap would land on the wrong item's + or −.
+    armedAt: Date.now() + 400,
+  });
+  // Refetched, not taken from what was loaded earlier: amounts may have been
+  // changed from the other phone since.
+  await refresh();
 }
 
 /**
@@ -319,10 +471,9 @@ function renderShoppingList() {
 
 /**
  * navigator.clipboard.writeText requires a secure context (HTTPS/localhost),
- * same restriction that ruled out service workers — this app is plain HTTP
- * on the LAN on purpose. document.execCommand('copy') is deprecated but
- * still universally supported and works fine over plain HTTP off a user
- * gesture, so it's the one that actually works here.
+ * and the app also has to work over plain HTTP on the LAN.
+ * document.execCommand('copy') is deprecated but still universally supported
+ * and works either way off a user gesture.
  */
 function copyToClipboard(text) {
   const box = document.createElement('textarea');
@@ -383,9 +534,11 @@ function renderAdd() {
     <form id="add-form" autocomplete="off" data-editing-id="${editing ? editing.id : ''}">
       ${editing ? `<h2 class="form-heading">${esc(t('edit.heading'))}</h2>` : ''}
 
+      ${state.pendingBarcode ? `<p class="scan-note">${esc(t('scan.willLink', { code: state.pendingBarcode }))}</p>` : ''}
+
       <label for="f-name">${esc(t('add.whatIsIt'))}</label>
       <input id="f-name" required maxlength="120" placeholder="${esc(t('add.namePlaceholder'))}"
-             value="${editing ? esc(editing.name) : ''}">
+             value="${esc(editing ? editing.name : state.pendingBarcode ? state.scan.query : '')}">
 
       <div class="grid2">${qtyField}</div>
 
@@ -549,6 +702,9 @@ document.addEventListener('click', async (e) => {
     state.view = nav.dataset.nav;
     state.expandedId = null;
     state.editingId = null; // the + icon always opens a blank form, never a stale edit
+    state.pendingBarcode = null;
+    state.returnTo = 'stock';
+    state.scan = blankScan();
     if (state.view === 'add' || state.view === 'settings') { await loadCatalog(); render(); }
     else await refresh(true);
     return;
@@ -559,6 +715,13 @@ document.addEventListener('click', async (e) => {
 
   const act = btn.dataset.act;
   const id = Number(btn.dataset.id);
+
+  if (btn.closest('#scan-panel')) {
+    if (Date.now() < state.scan.armedAt) return;
+    // Mid-way through tapping + six times, another packet drifting into view
+    // mustn't swap the card.
+    Scanner.hold(2000);
+  }
 
   // Settings save/delete — generic across location/category/unit.
   const settingsMatch = act.match(/^(save|delete)-(location|category|unit)$/);
@@ -598,7 +761,44 @@ document.addEventListener('click', async (e) => {
     case 'inc': await adjust(id, step); break;
     case 'dec': await adjust(id, -step); break;
     case 'expand': await expand(id); break;
+    case 'scan-torch': {
+      const on = !btn.classList.contains('on');
+      try { await Scanner.setTorch(on); btn.classList.toggle('on', on); } catch (err) { say(err.message, true); }
+      break;
+    }
+    case 'scan-retry': startCamera(); render(); break;
+    case 'scan-relink':
+      state.scan.picking = true;
+      render();
+      break;
+    case 'scan-cancel':
+      // Back to the card if this was a "wrong item?", else to scanning.
+      Object.assign(state.scan, { picking: false, query: '' });
+      if (state.scan.itemId == null && !state.scan.archived) state.scan.code = null;
+      render();
+      break;
+    case 'scan-link':
+      try {
+        const { item } = await api(`/api/barcodes/${state.scan.code}`, { method: 'PUT', body: JSON.stringify({ itemId: id }) });
+        state.scan.query = '';
+        say(t('scan.linked', { name: item.name }));
+        await showScanResult(item);
+      } catch (err) { say(err.message, true); }
+      break;
+    case 'scan-create':
+      state.pendingBarcode = state.scan.code;
+      state.returnTo = 'scan';
+      state.view = 'add';
+      await loadCatalog();
+      render();
+      break;
+    case 'scan-restore':
+      try {
+        await showScanResult(await api(`/api/items/${id}/restore`, { method: 'POST' }));
+      } catch (err) { say(err.message, true); }
+      break;
     case 'edit-item':
+      state.returnTo = state.view === 'scan' ? 'scan' : 'stock';
       state.editingId = id;
       state.expandedId = null;
       state.view = 'add';
@@ -607,6 +807,7 @@ document.addEventListener('click', async (e) => {
       break;
     case 'filter-category':
       state.categoryFilter = Number(btn.dataset.catId);
+      state.view = 'stock'; // the chip is on scanned items too, but only Stock can filter
       render();
       break;
     case 'clear-category-filter':
@@ -685,12 +886,14 @@ document.addEventListener('click', async (e) => {
 });
 
 document.addEventListener('input', (e) => {
-  if (e.target.id !== 'q') return;
-  state.query = e.target.value;
+  const { id } = e.target;
+  if (id === 'q') state.query = e.target.value;
+  else if (id === 'scan-q') state.scan.query = e.target.value;
+  else return;
   // Re-render in place and restore focus/caret, which innerHTML would drop.
   const pos = e.target.selectionStart;
   render();
-  const box = $('#q');
+  const box = $(`#${id}`);
   box.focus();
   box.setSelectionRange(pos, pos);
 });
@@ -720,7 +923,7 @@ document.addEventListener('submit', async (e) => {
       try {
         await api(`/api/items/${editingId}`, { method: 'PATCH', body: JSON.stringify(payload) });
         say(t('status.saved'));
-        state.view = 'stock';
+        state.view = state.returnTo;
         state.editingId = null;
         await refresh(true);
       } catch (err) {
@@ -745,12 +948,17 @@ document.addEventListener('submit', async (e) => {
       initialQuantity,
       // No addedOn: the backend defaults to today when it's omitted.
       notes: $('#f-notes').value || null,
+      barcode: state.pendingBarcode,
     };
 
     try {
-      await api('/api/items', { method: 'POST', body: JSON.stringify(payload) });
+      const created = await api('/api/items', { method: 'POST', body: JSON.stringify(payload) });
       say(t('status.itemAdded', { name: payload.name }));
-      state.view = 'stock';
+      state.view = state.returnTo;
+      if (state.pendingBarcode) {
+        state.scan = { ...blankScan(), code: state.pendingBarcode, itemId: created.id };
+        state.pendingBarcode = null;
+      }
       await refresh(true);
     } catch (err) {
       $('#add-error').textContent = err.message;
@@ -769,6 +977,13 @@ document.addEventListener('submit', async (e) => {
       say(err.message, true);
     }
   }
+});
+
+// Let go of the camera when the phone is locked or another app is opened.
+document.addEventListener('visibilitychange', () => {
+  if (state.view !== 'scan') return;
+  if (document.hidden) Scanner.stop();
+  else { startCamera(); render(); }
 });
 
 // --------------------------------------------------------------------- start
