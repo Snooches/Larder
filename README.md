@@ -124,9 +124,8 @@ for this button — they're still in the API response, just not shown there.
 
 **Copying the shopping list uses the deprecated `execCommand('copy')`, not
 the Clipboard API.** `navigator.clipboard.writeText()` requires a secure
-context (HTTPS or `localhost`) — the same restriction that ruled out the
-service worker earlier — and this app is deliberately plain HTTP on the
-LAN. `execCommand('copy')` is old enough to be marked obsolete in the spec,
+context (HTTPS or `localhost`), and the HTTPS proxy is optional — the app
+also has to work over plain HTTP on the LAN. `execCommand('copy')` is old enough to be marked obsolete in the spec,
 but every relevant browser still supports it, and unlike the modern API it
 works with a plain user click over plain HTTP. Each line is formatted as
 `{amount}x {name}` so it pastes straight into most phone shopping-list apps.
@@ -195,11 +194,29 @@ git clone <this repo> larder && cd larder
 docker compose up -d --build
 ```
 
-It listens on plain HTTP and has **no authentication** — it assumes a trusted
-LAN. Do not port-forward it to the internet as-is. If you ever want access from
-outside the house, put Tailscale in front rather than opening a port; that also
-gets you real HTTPS certificates, which browsers require before they will grant
-camera access, should barcode scanning ever become interesting.
+It listens on plain HTTP on port 8080 and has **no authentication** — it assumes
+a trusted LAN. Do not port-forward it to the internet, with or without HTTPS. If
+you ever want access from outside the house, put a VPN in front rather than
+opening a port.
+
+### HTTPS
+
+Browsers only grant camera access on HTTPS, so barcode scanning needs it. The
+optional `proxy` service is Caddy with a publicly trusted certificate for a free
+[DuckDNS](https://www.duckdns.org) name that points at the server's LAN address.
+Phones need nothing installed, and the server stays unreachable from outside:
+the certificate is issued through a DNS record, not an incoming connection.
+
+1. Create a name on DuckDNS and set its IP to the server's LAN address.
+2. On the server, `cp .env.example .env`, `chmod 600 .env`, and fill in the name
+   and token.
+3. Many routers drop DNS answers that point into the LAN ("DNS rebind
+   protection"). On a FRITZ!Box, add the name under Heimnetz → Netzwerk →
+   Netzwerkeinstellungen → DNS-Rebind-Schutz.
+4. `docker compose up -d --build`, then open `https://<name>.duckdns.org`.
+
+Certificates renew automatically. If one doesn't appear, check
+`docker compose logs proxy`.
 
 ## Data model
 

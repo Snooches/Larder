@@ -9,6 +9,9 @@ data/
 *.db-shm
 *.db-wal
 
+# Secrets — the server's DuckDNS token
+.env
+
 # User-specific
 *.user
 *.suo

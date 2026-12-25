@@ -25,5 +25,30 @@ services:
       retries: 3
       start_period: 20s
 
+  # HTTPS in front of the app, because browsers only grant camera access on a
+  # secure origin. Off unless .env enables the `https` profile (.env.example).
+  proxy:
+    build: ./proxy
+    image: larder-proxy:latest
+    container_name: larder-proxy
+    restart: unless-stopped
+    profiles: ["https"]
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"
+    ports:
+      - "80:80" # only redirects to HTTPS
+      - "443:443"
+    environment:
+      LARDER_HOST: ${LARDER_HOST:-}
+      DUCKDNS_TOKEN: ${DUCKDNS_TOKEN:-}
+      TZ: Europe/Vienna
+    volumes:
+      # Holds the certificate and its key. Losing it means requesting a new
+      # one on every rebuild, which runs into Let's Encrypt's rate limits.
+      - caddy-data:/data
+    depends_on:
+      - larder
+
 volumes:
   larder-data:
+  caddy-data:

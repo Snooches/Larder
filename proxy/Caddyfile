@@ -1,0 +1,11 @@
+# LARDER_HOST and DUCKDNS_TOKEN come from .env via docker-compose.yml.
+{$LARDER_HOST} {
+	tls {
+		dns duckdns {env.DUCKDNS_TOKEN}
+		# Ask public resolvers whether the challenge record is visible yet,
+		# rather than the home router and its cache.
+		resolvers 1.1.1.1 8.8.8.8
+	}
+	encode
+	reverse_proxy larder:8080
+}

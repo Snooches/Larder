@@ -11,3 +11,6 @@
 .idea/
 README.md
 docker-compose.yml
+.env
+.env.example
+proxy/
