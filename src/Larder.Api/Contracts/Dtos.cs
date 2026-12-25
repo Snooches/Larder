@@ -61,12 +61,16 @@ public record RestockRequest(int Delta);
 
 // --- Locations -----------------------------------------------------------
 
-public record LocationDto(int Id, string Name, StorageKind Kind, int SortOrder, int ItemCount);
+public record LocationDto(int Id, string Name, StorageKind Kind, int SortOrder, int ItemCount, bool IsDefault);
 
 public record CreateLocationRequest(string Name, StorageKind Kind, int SortOrder);
 
-/// <summary>All fields optional — only the ones supplied are changed.</summary>
-public record UpdateLocationRequest(string? Name, StorageKind? Kind, int? SortOrder);
+/// <summary>
+/// All fields optional — only the ones supplied are changed. Setting
+/// IsDefault to true also clears it from every other location server-side,
+/// so at most one is ever the default at a time.
+/// </summary>
+public record UpdateLocationRequest(string? Name, StorageKind? Kind, int? SortOrder, bool? IsDefault);
 
 // --- Categories ------------------------------------------------------------
 

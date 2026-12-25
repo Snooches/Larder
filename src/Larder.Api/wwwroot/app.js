@@ -350,8 +350,14 @@ function renderAdd() {
 
   const cats = state.categories.map((c) =>
     `<option value="${c.id}" ${editing && c.id === editing.categoryId ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
-  const locations = state.locations.map((l) =>
-    `<option value="${l.id}" ${editing && l.id === editing.locationId ? 'selected' : ''}>${esc(l.name)}</option>`).join('');
+
+  // New items preselect whichever location is flagged as the default in
+  // Settings (state.locations.isDefault) rather than always landing on
+  // whatever happens to be first by sort order.
+  const locations = state.locations.map((l) => {
+    const isSelected = editing ? l.id === editing.locationId : l.isDefault;
+    return `<option value="${l.id}" ${isSelected ? 'selected' : ''}>${esc(l.name)}</option>`;
+  }).join('');
 
   const qtyField = editing ? `
         <div>
@@ -412,11 +418,21 @@ function kindOptions(selected) {
   return KINDS.map((k) => `<option value="${k}" ${k === selected ? 'selected' : ''}>${esc(t(`kind.${k}`))}</option>`).join('');
 }
 
+/** Reused for any "exactly one of these" checkbox — currently just the default location. */
+function exclusiveCheckbox(field, label, checked) {
+  return `
+    <label class="partial-toggle">
+      <input type="checkbox" data-field="${field}" ${checked ? 'checked' : ''}>
+      ${esc(label)}
+    </label>`;
+}
+
 function renderLocationsSection() {
   const rows = state.locations.map((l) => settingsRow(`
       <input type="text" data-field="name" value="${esc(l.name)}" maxlength="60">
       <select data-field="kind">${kindOptions(l.kind)}</select>
-      <input type="number" data-field="sortOrder" value="${l.sortOrder}" step="10">`,
+      <input type="number" data-field="sortOrder" value="${l.sortOrder}" step="10">
+      ${exclusiveCheckbox('isDefault', t('settings.defaultLocation'), l.isDefault)}`,
     { count: l.itemCount, actId: l.id, actKind: 'location' })).join('');
 
   return `

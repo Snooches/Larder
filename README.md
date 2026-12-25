@@ -219,6 +219,15 @@ reading the label. Seeded with two freezer locations (Korb, Hauptfach) and
 three pantry shelves (Regal 1–3) — all editable afterwards, and the enum is a
 one-line change if a fridge or cellar location becomes worth distinguishing.
 
+**One location can be flagged as the default for new items.**
+`Location.IsDefault` pre-selects that location in the Add form instead of
+whatever happens to sort first — most items added day-to-day go to the same
+shelf, and re-picking it every time was pure friction. It's a plain bool
+rather than a household-wide "default location id" setting: the endpoint
+that flips one location's flag on clears it from every other row in the
+same request, so there's never more than one to keep in sync, and it's
+editable from Settings exactly like everything else in these catalogs.
+
 All three catalogs (locations, categories, units) are managed from
 **Settings** (the gear icon, top-right): rename, re-colour, re-order, or
 delete, with delete blocked

@@ -27,7 +27,7 @@ public static class CatalogEndpoints
         g.MapGet("/", async (LarderDbContext db) => await db.Locations
             .OrderBy(l => l.SortOrder).ThenBy(l => l.Name)
             .Select(l => new LocationDto(l.Id, l.Name, l.Kind, l.SortOrder,
-                l.Items.Count(i => i.ArchivedAt == null)))
+                l.Items.Count(i => i.ArchivedAt == null), l.IsDefault))
             .ToListAsync());
 
         g.MapPost("/", async (CreateLocationRequest req, LarderDbContext db) =>
@@ -44,7 +44,7 @@ public static class CatalogEndpoints
             await db.SaveChangesAsync();
 
             return Results.Created($"/api/locations/{location.Id}",
-                new LocationDto(location.Id, location.Name, location.Kind, location.SortOrder, 0));
+                new LocationDto(location.Id, location.Name, location.Kind, location.SortOrder, 0, false));
         });
 
         g.MapPatch("/{id:int}", async (int id, UpdateLocationRequest req, LarderDbContext db) =>
@@ -66,9 +66,19 @@ public static class CatalogEndpoints
             if (req.Kind is StorageKind kind) location.Kind = kind;
             if (req.SortOrder is int sort) location.SortOrder = sort;
 
+            if (req.IsDefault is bool isDefault)
+            {
+                // At most one default at a time — flipping this one on is what
+                // turns every other location's flag off, rather than a
+                // separate "which id is default" setting to keep in sync.
+                if (isDefault)
+                    await db.Locations.Where(l => l.Id != id).ExecuteUpdateAsync(s => s.SetProperty(l => l.IsDefault, false));
+                location.IsDefault = isDefault;
+            }
+
             await db.SaveChangesAsync();
             return Results.Ok(new LocationDto(location.Id, location.Name, location.Kind, location.SortOrder,
-                await db.Items.CountAsync(i => i.LocationId == id && i.ArchivedAt == null)));
+                await db.Items.CountAsync(i => i.LocationId == id && i.ArchivedAt == null), location.IsDefault));
         });
 
         g.MapDelete("/{id:int}", async (int id, LarderDbContext db) =>

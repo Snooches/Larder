@@ -26,5 +26,12 @@ public class Location
     /// <summary>Controls display order within its kind.</summary>
     public int SortOrder { get; set; }
 
+    /// <summary>
+    /// Pre-selected in the Add form. At most one location has this set — the
+    /// endpoint that flips it on clears it from every other row, so it's a
+    /// plain bool rather than a separate "which id is default" setting.
+    /// </summary>
+    public bool IsDefault { get; set; }
+
     public List<Item> Items { get; set; } = [];
 }

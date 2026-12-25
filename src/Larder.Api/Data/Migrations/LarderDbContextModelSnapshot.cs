@@ -136,6 +136,9 @@ namespace Larder.Api.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("Kind")
                         .HasColumnType("INTEGER");
 
@@ -158,6 +161,7 @@ namespace Larder.Api.Data.Migrations
                         new
                         {
                             Id = 1,
+                            IsDefault = false,
                             Kind = 0,
                             Name = "Korb",
                             SortOrder = 10
@@ -165,6 +169,7 @@ namespace Larder.Api.Data.Migrations
                         new
                         {
                             Id = 2,
+                            IsDefault = false,
                             Kind = 0,
                             Name = "Hauptfach",
                             SortOrder = 20
@@ -172,6 +177,7 @@ namespace Larder.Api.Data.Migrations
                         new
                         {
                             Id = 3,
+                            IsDefault = false,
                             Kind = 1,
                             Name = "Regal 1",
                             SortOrder = 100
@@ -179,6 +185,7 @@ namespace Larder.Api.Data.Migrations
                         new
                         {
                             Id = 4,
+                            IsDefault = false,
                             Kind = 1,
                             Name = "Regal 2",
                             SortOrder = 110
@@ -186,6 +193,7 @@ namespace Larder.Api.Data.Migrations
                         new
                         {
                             Id = 5,
+                            IsDefault = false,
                             Kind = 1,
                             Name = "Regal 3",
                             SortOrder = 120
