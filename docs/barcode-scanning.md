@@ -18,6 +18,10 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done
   "Wrong item?" corrects a bad match.
 - [x] **6. Testing on the phone (Brave).** Works with real products.
 
+- [x] **7. Codes other than EAN.** Found during a full inventory: wholesale and import
+  packaging was silently ignored. Other codes are now listed under the camera and used
+  when tapped.
+
 ## Later, only if still needed
 
 - **Product name lookup** (Open Food Facts, server-side) to prefill new items. Only

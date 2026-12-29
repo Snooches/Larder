@@ -474,6 +474,11 @@ button.small.accent { color: var(--accent-2); border-color: color-mix(in srgb, v
   background: var(--surface); color: var(--text); font: inherit; font-weight: 600; text-align: left; cursor: pointer;
 }
 .pick-row small { flex: none; color: var(--muted); font-weight: 400; }
+/* Unmatched codes can be long and have no spaces to break at. */
+.other-code span, .scan-code span { min-width: 0; overflow-wrap: anywhere; }
+.other-code { --kind: var(--accent); font-variant-numeric: tabular-nums; }
+.scan-code button { flex: none; }
+
 .pick-row:active { border-color: var(--accent); }
 
 /* -------------------------------------------------------------- settings */

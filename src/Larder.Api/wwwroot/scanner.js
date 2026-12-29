@@ -1,8 +1,8 @@
 'use strict';
 
 // Larder barcode camera — owns the camera stream and the decode loop, and
-// knows nothing about items. app.js starts it on a <video> and gets a callback
-// per scanned code.
+// knows nothing about items. app.js starts it on a <video> and gets one callback
+// per scanned EAN, and another listing any other codes currently in view.
 //
 // Decoding always uses the vendored zxing-wasm (see vendor/zxing) rather than
 // the browser's own BarcodeDetector where one exists: that API is missing on
@@ -13,12 +13,15 @@ const Scanner = (() => {
   const LIB = '/vendor/zxing/zxing-reader-3.1.9.js';
   const WASM = '/vendor/zxing/zxing-reader-3.1.9.wasm';
 
-  const READER_OPTIONS = {
-    formats: ['EAN13', 'EAN8', 'UPCA'],
-    tryHarder: true,
-    tryRotate: true,
-    tryInvert: false,
-    maxNumberOfSymbols: 1,
+  // EANs identify a product by definition, so one is acted on as soon as it's
+  // seen. Everything else might equally be a batch or shipping number that
+  // differs on the next packet, so those are only offered for the user to pick.
+  const COMMON = { tryHarder: true, tryRotate: true, tryInvert: false };
+  const EAN = { ...COMMON, formats: ['EAN13', 'EAN8', 'UPCA'], maxNumberOfSymbols: 1 };
+  const OTHER = {
+    ...COMMON,
+    formats: ['UPCE', 'ITF', 'Code128', 'Code39', 'Code93', 'DataBar', 'DataBarExp', 'DataBarLtd', 'DataMatrix', 'QRCode'],
+    maxNumberOfSymbols: 5,
   };
 
   const FRAME_GAP_MS = 80;
@@ -26,6 +29,10 @@ const Scanner = (() => {
   // long, so holding a packet in front of the camera counts as one scan.
   const FORGET_MS = 1500;
   const CONFIRM_MS = 1000;
+  // Long enough to lower the phone and tap one, short enough that the previous
+  // packet's codes are gone by the time the next one is in view.
+  const OTHER_VISIBLE_MS = 6000;
+  const MAX_CODE_LENGTH = 255; // Barcode.MaxLength on the backend
 
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -36,6 +43,7 @@ const Scanner = (() => {
   let heldUntil = 0;
   let lastReported = null;
   let lastSeenAt = 0;
+  let others = new Map(); // code -> { code, format, reads, seenAt }
   let libPromise = null;
   let audio = null;
 
@@ -75,16 +83,48 @@ const Scanner = (() => {
     return ctx.getImageData(0, 0, w, h);
   }
 
-  async function loop(video, mine, onCode) {
+  /**
+   * GS1 codes on cartons bundle the product number with batch, date or weight,
+   * e.g. "(01)14006381333938(17)270131(10)AB12". Only the number is the same on
+   * the next delivery, so that's all that is kept.
+   */
+  function identifier(hit) {
+    const gtin = hit.contentType === 'GS1' && /\(0[12]\)(\d{14})/.exec(hit.text)?.[1];
+    return (gtin ? gtin.replace(/^0/, '') : hit.text).trim();
+  }
+
+  function noteOthers(hits, now, onOthers) {
+    let changed = false;
+    for (const hit of hits) {
+      const code = identifier(hit);
+      if (!code || code.length > MAX_CODE_LENGTH) continue;
+      const known = others.get(code);
+      const reads = known && now - known.seenAt < OTHER_VISIBLE_MS ? known.reads + 1 : 1;
+      others.set(code, { code, format: ZXingWASM.formatToLabel(hit.format) ?? hit.format, reads, seenAt: now });
+      if (reads === 2) changed = true; // read twice, same reasoning as for EANs
+    }
+    for (const [code, { seenAt, reads }] of others) {
+      if (now - seenAt < OTHER_VISIBLE_MS) continue;
+      others.delete(code);
+      if (reads >= 2) changed = true;
+    }
+    if (changed) emitOthers(onOthers);
+  }
+
+  function emitOthers(onOthers) {
+    onOthers([...others.values()].filter((o) => o.reads >= 2).map(({ code, format }) => ({ code, format })));
+  }
+
+  async function loop(video, mine, { onCode, onOthers }) {
     let candidate = null;
     let candidateAt = 0;
-    let zoomed = false;
+    let frameNo = 0;
 
     while (mine === session) {
       if (!paused) {
-        zoomed = !zoomed;
-        const frame = grabFrame(video, zoomed);
-        const [hit] = frame ? await ZXingWASM.readBarcodes(frame, READER_OPTIONS) : [];
+        frameNo += 1;
+        const frame = grabFrame(video, frameNo % 2 === 1);
+        const [hit] = frame ? await ZXingWASM.readBarcodes(frame, EAN) : [];
         if (mine !== session) return;
 
         const code = hit?.text || null;
@@ -98,11 +138,24 @@ const Scanner = (() => {
           // digits and still pass the check digit.
           lastReported = code;
           lastSeenAt = now;
+          others.clear();
+          emitOthers(onOthers);
           feedback();
           onCode(code);
         }
         // Frames without a hit in between are fine, a different code isn't.
         if (code) { candidate = code; candidateAt = now; }
+
+        // Two frames out of four, as this takes several times as long as
+        // looking for an EAN. Skipped right after one: the other codes on that
+        // same packet are no longer interesting.
+        if (frame && !code && !lastReported && frameNo % 4 >= 2) {
+          const hits = await ZXingWASM.readBarcodes(frame, OTHER);
+          if (mine !== session) return;
+          if (!paused) noteOthers(hits, now, onOthers);
+        } else {
+          noteOthers([], now, onOthers);
+        }
       }
       await new Promise((resolve) => setTimeout(resolve, FRAME_GAP_MS));
     }
@@ -127,7 +180,7 @@ const Scanner = (() => {
   }
 
   /** Rejects with a code from i18n's scan.error.* when the camera can't be used. */
-  async function start(video, onCode) {
+  async function start(video, callbacks) {
     stop();
     const mine = session;
 
@@ -162,7 +215,7 @@ const Scanner = (() => {
 
     video.srcObject = stream;
     await video.play().catch(() => {});
-    loop(video, mine, onCode).catch((err) => console.error('scanner stopped', err));
+    loop(video, mine, callbacks).catch((err) => console.error('scanner stopped', err));
   }
 
   function stop() {
@@ -170,6 +223,7 @@ const Scanner = (() => {
     stream?.getTracks().forEach((track) => track.stop());
     stream = null;
     lastReported = null;
+    others = new Map();
     paused = false;
     heldUntil = 0;
   }

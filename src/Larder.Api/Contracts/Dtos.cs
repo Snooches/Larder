@@ -66,7 +66,7 @@ public record RestockRequest(int Delta);
 /// <summary>Item is null when this code hasn't been matched to anything yet.</summary>
 public record BarcodeDto(string Code, ItemDto? Item);
 
-public record LinkBarcodeRequest(int ItemId);
+public record LinkBarcodeRequest(string Code, int ItemId);
 
 // --- Locations -----------------------------------------------------------
 

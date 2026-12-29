@@ -141,6 +141,14 @@ Barcodes are learned: the first scan of a product asks which item it is, and
 same rice), one code belongs to one item, and picking a different item moves it.
 Scanning an archived item offers to bring it back instead of starting a duplicate.
 
+**Only EANs are acted on by themselves; other codes wait for a tap.** Wholesale
+cartons and imports often carry no EAN but one or more ITF-14, GS1-128, Code 128 or
+2D codes. Any of those might be a batch or shipping number that's different on the
+next delivery, and only a person can tell, so they're listed under the camera and
+used when tapped. Codes used before show their item's name. From GS1 codes only the
+product number is kept, dropping batch, date and weight. A carton's number stays
+separate from the single pack's; both can be matched to the same item.
+
 **Installable, but no service worker.** `manifest.webmanifest` gives Larder its own
 window, icon and a "Scannen" shortcut (`/?view=scan`). Offline support would need a
 service worker, which can leave phones on a stale version of the app, and changing
@@ -308,8 +316,8 @@ household; rename or replace any of it from Settings.
 | `DELETE` | `/api/items/{id}/stock/latest` | Undo the last movement |
 | `DELETE` | `/api/items/{id}` | Archives; `?purge=true` really deletes |
 | `POST` | `/api/items/{id}/restore` | Un-archives |
-| `GET` | `/api/barcodes/{code}` | The matched item, or `item: null` if the code is unknown |
-| `PUT` | `/api/barcodes/{code}` | `{ "itemId": 1 }`. Matches the code, moving it if it belonged to another item |
+| `GET` | `/api/barcodes?code=…` | The matched item, or `item: null` if the code is unknown |
+| `PUT` | `/api/barcodes` | `{ "code": "…", "itemId": 1 }`. Matches the code, moving it if it belonged to another item |
 | `GET`/`POST`/`PATCH`/`DELETE` | `/api/locations` | `DELETE` refuses while items remain |
 | `GET`/`POST`/`PATCH`/`DELETE` | `/api/categories` | `DELETE` refuses while items remain |
 | `GET`/`POST`/`PATCH`/`DELETE` | `/api/units` | `DELETE` refuses while items remain |

@@ -20,7 +20,7 @@ namespace Larder.Api.Data.Migrations
             modelBuilder.Entity("Larder.Api.Domain.Barcode", b =>
                 {
                     b.Property<string>("Code")
-                        .HasMaxLength(13)
+                        .HasMaxLength(255)
                         .HasColumnType("TEXT");
 
                     b.Property<int>("ItemId")

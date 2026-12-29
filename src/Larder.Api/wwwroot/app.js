@@ -47,6 +47,7 @@ function blankScan() {
     archived: null,   // the matched item itself when archived, as state.items has no such rows
     picking: false,   // choosing which item an unknown (or wrongly matched) code belongs to
     query: '',
+    others: [],       // non-EAN codes in view, { code, format, itemName }
     ready: false,     // camera running
     error: null,      // a scan.error.* suffix
     armedAt: 0,       // taps before this are ignored, see showScanResult()
@@ -340,7 +341,8 @@ function renderScan(view) {
           <svg aria-hidden="true"><use href="#torch"/></svg>
         </button>
       </div>
-      <div id="scan-panel"></div>`;
+      <div id="scan-panel"></div>
+      <div id="scan-others"></div>`;
     startCamera();
   }
 
@@ -351,7 +353,46 @@ function renderScan(view) {
   $('#scan-torch').hidden = !Scanner.hasTorch();
   $('#scan-torch').setAttribute('aria-label', t('scan.torch'));
   $('#scan-panel').innerHTML = renderScanPanel();
+  renderScanOthers();
 }
+
+/**
+ * Drawn separately, and below the panel, because it changes by itself while
+ * the camera moves: that must neither redraw nor push around the − / + buttons.
+ */
+function renderScanOthers() {
+  const { picking, error, code } = state.scan;
+  const others = state.scan.others.filter((o) => o.code !== code); // already shown on its card
+  $('#scan-others').innerHTML = picking || error || !others.length ? '' : `
+    <p class="scan-note">${esc(t('scan.others'))}</p>
+    ${others.map((o) => `
+      <button class="pick-row other-code" data-act="scan-use" data-code="${esc(o.code)}">
+        <span>${esc(o.code)}</span><small>${esc(o.itemName ?? o.format)}</small>
+      </button>`).join('')}`;
+}
+
+/** Codes that were used before show the item's name, so the right one is easy to spot. */
+async function onOtherCodes(list) {
+  const s = state.scan;
+  const before = s.others;
+  if (list.length > before.length) navigator.vibrate?.(30);
+  // Rows moving up after one disappeared must not catch a tap meant for another.
+  if (before.some((b) => !list.some((o) => o.code === b.code))) s.armedAt = Date.now() + 400;
+
+  s.others = list.map((o) => before.find((b) => b.code === o.code) ?? { ...o });
+  if (state.view === 'scan') renderScanOthers();
+
+  await Promise.all(s.others.filter((o) => !before.includes(o)).map(async (o) => {
+    try {
+      const { item } = await api(barcodeUrl(o.code));
+      if (!item) return;
+      o.itemName = item.name;
+      if (state.view === 'scan' && state.scan === s) renderScanOthers();
+    } catch { /* only a label; tapping it reports real problems */ }
+  }));
+}
+
+const barcodeUrl = (code) => `/api/barcodes?code=${encodeURIComponent(code)}`;
 
 function renderScanPanel() {
   const s = state.scan;
@@ -407,8 +448,9 @@ async function startCamera() {
   const s = state.scan;
   s.error = null;
   s.ready = false;
+  s.others = [];
   try {
-    await Scanner.start($('#scan-video'), onScanned);
+    await Scanner.start($('#scan-video'), { onCode: onScanned, onOthers: onOtherCodes });
     s.ready = true;
   } catch (err) {
     s.error = err.message;
@@ -421,7 +463,7 @@ async function onScanned(code) {
   state.expandedId = null;
   render();
   try {
-    const { item } = await api(`/api/barcodes/${code}`);
+    const { item } = await api(barcodeUrl(code));
     // Someone moved on to the next packet, or left, while this was loading.
     if (state.view !== 'scan' || state.scan !== s || s.code !== code) return;
     await showScanResult(item);
@@ -725,7 +767,7 @@ document.addEventListener('click', async (e) => {
   const act = btn.dataset.act;
   const id = Number(btn.dataset.id);
 
-  if (btn.closest('#scan-panel')) {
+  if (btn.closest('#scan-panel, #scan-others')) {
     if (Date.now() < state.scan.armedAt) return;
     // Mid-way through tapping + six times, another packet drifting into view
     // mustn't swap the card.
@@ -776,6 +818,7 @@ document.addEventListener('click', async (e) => {
       break;
     }
     case 'scan-retry': startCamera(); render(); break;
+    case 'scan-use': await onScanned(btn.dataset.code); break;
     case 'scan-relink':
       state.scan.picking = true;
       render();
@@ -788,7 +831,10 @@ document.addEventListener('click', async (e) => {
       break;
     case 'scan-link':
       try {
-        const { item } = await api(`/api/barcodes/${state.scan.code}`, { method: 'PUT', body: JSON.stringify({ itemId: id }) });
+        const { item } = await api('/api/barcodes', {
+          method: 'PUT',
+          body: JSON.stringify({ code: state.scan.code, itemId: id }),
+        });
         state.scan.query = '';
         say(t('scan.linked', { name: item.name }));
         await showScanResult(item);

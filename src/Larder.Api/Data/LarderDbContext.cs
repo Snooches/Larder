@@ -68,7 +68,7 @@ public class LarderDbContext(DbContextOptions<LarderDbContext> options) : DbCont
         b.Entity<Barcode>(e =>
         {
             e.HasKey(x => x.Code);
-            e.Property(x => x.Code).HasMaxLength(13);
+            e.Property(x => x.Code).HasMaxLength(Barcode.MaxLength);
             e.HasOne(x => x.Item).WithMany(i => i.Barcodes)
                 .HasForeignKey(x => x.ItemId).OnDelete(DeleteBehavior.Cascade);
         });

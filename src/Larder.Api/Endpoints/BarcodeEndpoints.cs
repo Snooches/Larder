@@ -11,10 +11,13 @@ public static class BarcodeEndpoints
     {
         var g = app.MapGroup("/api/barcodes");
 
+        // The code travels in the query or body, never in the path: codes other
+        // than EANs can contain slashes, which don't survive as a path segment.
+
         // A code nobody has matched yet is an ordinary answer (item: null), not
         // a 404: it's what happens the first time any product is scanned.
         // Archived items are returned too, so the client can offer them back.
-        g.MapGet("/{code}", async (string code, LarderDbContext db) =>
+        g.MapGet("/", async (string code, LarderDbContext db) =>
         {
             if (Barcode.Normalise(code) is not string normalised) return Invalid();
 
@@ -25,9 +28,9 @@ public static class BarcodeEndpoints
 
         // PUT, because matching a code that already belongs to another item
         // moves it — that is how a wrong match gets corrected.
-        g.MapPut("/{code}", async (string code, LinkBarcodeRequest req, LarderDbContext db) =>
+        g.MapPut("/", async (LinkBarcodeRequest req, LarderDbContext db) =>
         {
-            if (Barcode.Normalise(code) is not string normalised) return Invalid();
+            if (Barcode.Normalise(req.Code) is not string normalised) return Invalid();
             if (!await db.Items.AnyAsync(i => i.Id == req.ItemId)) return Results.NotFound();
 
             var existing = await db.Barcodes.FindAsync(normalised);
