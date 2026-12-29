@@ -16,9 +16,7 @@ Status: `[ ]` open · `[~]` in progress · `[x]` done
 - [x] **4. Scan → item → adjust.** Scanning alone never changes the amount.
 - [x] **5. Linking unknown barcodes.** Pick an existing item or create a new one;
   "Wrong item?" corrects a bad match.
-- [ ] **6. Testing on the phone (Brave).** Tested on the dev machine with a simulated
-  camera only. To check with real packets: lens choice and focus, small and curved
-  codes, vibration and beep, light button, speed.
+- [x] **6. Testing on the phone (Brave).** Works with real products.
 
 ## Later, only if still needed
 

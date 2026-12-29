@@ -1,0 +1,23 @@
+{
+  "id": "/",
+  "name": "Larder",
+  "short_name": "Larder",
+  "lang": "de",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#1c150e",
+  "theme_color": "#281f16",
+  "icons": [
+    { "src": "/icon.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Scannen",
+      "url": "/?view=scan",
+      "icons": [{ "src": "/icon.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

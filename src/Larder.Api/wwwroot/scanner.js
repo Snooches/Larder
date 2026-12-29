@@ -110,6 +110,9 @@ const Scanner = (() => {
 
   /** You're looking at the shelf, not the screen, so a scan has to be felt or heard. */
   function feedback() {
+    // Browsers allow neither until the first tap, which hasn't happened yet
+    // when the scanner was opened straight from the home-screen shortcut.
+    if (navigator.userActivation?.hasBeenActive === false) return;
     navigator.vibrate?.(60);
     try {
       audio ??= new AudioContext();

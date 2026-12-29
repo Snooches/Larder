@@ -989,6 +989,13 @@ document.addEventListener('visibilitychange', () => {
 // --------------------------------------------------------------------- start
 
 (async function start() {
+  // The installed app's "Scannen" shortcut (see manifest.webmanifest). Dropped
+  // from the address right away so a later reload lands on Stock as usual.
+  if (new URLSearchParams(location.search).get('view') === 'scan') {
+    state.view = 'scan';
+    history.replaceState(null, '', '/');
+  }
+
   try {
     await loadCatalog();
     await refresh(true);

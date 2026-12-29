@@ -8,7 +8,8 @@ standing in front of whichever shelf or freezer you're looking at.
 ## Why it is built this way
 
 **A web app, not an Android app.** Updates mean pushing to the server; nobody has
-to install an APK. It can still be added to the phone's home screen.
+to install an APK. Over HTTPS it can be installed from the browser and then opens
+in its own window.
 
 **REST + JSON, not gRPC.** Browsers cannot speak native gRPC — it would require
 gRPC-Web plus a protobuf codegen step in the frontend build, in exchange for
@@ -138,6 +139,12 @@ Barcodes are learned: the first scan of a product asks which item it is, and
 `Barcode` remembers the answer. One item can have many codes (two brands of the
 same rice), one code belongs to one item, and picking a different item moves it.
 Scanning an archived item offers to bring it back instead of starting a duplicate.
+
+**Installable, but no service worker.** `manifest.webmanifest` gives Larder its own
+window, icon and a "Scannen" shortcut (`/?view=scan`). Offline support would need a
+service worker, which can leave phones on a stale version of the app, and changing
+stock offline would need a queue and conflict handling. The Wi-Fi reaches every
+shelf, so neither is worth it here.
 
 **The barcode decoder is vendored, and always used.** `wwwroot/vendor/zxing` is
 [zxing-wasm](https://github.com/Sec-ant/zxing-wasm) (MIT), the unmodified reader

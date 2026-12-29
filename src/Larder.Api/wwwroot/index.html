@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0a1220">
+  <meta name="theme-color" content="#281f16">
   <title>Larder</title>
-  <!-- Plain favicon: what Chrome/Firefox actually use for a home-screen
-       shortcut icon without a manifest. apple-touch-icon is iOS-only and
-       does nothing on Android/Linux, but costs nothing to include too. -->
+  <!-- Makes Larder installable (own window, own icon). Only takes effect
+       over HTTPS. There is deliberately no service worker, see the README. -->
+  <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" type="image/png" href="/icon.png">
   <link rel="apple-touch-icon" href="/icon.png">
   <link rel="stylesheet" href="/style.css">
