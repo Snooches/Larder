@@ -41,6 +41,7 @@ const DICT = {
     'empty.noMatch': 'Nothing matches your filters.',
 
     'filter.clear': 'Remove filter',
+    'filter.noBarcode': 'No barcode',
 
     'row.addedAgo': 'added {age}',
     'row.opened': 'opened',
@@ -163,6 +164,7 @@ const DICT = {
     'empty.noMatch': 'Keine Treffer für diese Filter.',
 
     'filter.clear': 'Filter entfernen',
+    'filter.noBarcode': 'Ohne Barcode',
 
     'row.addedAgo': 'eingelagert {age}',
     'row.opened': 'angebrochen',

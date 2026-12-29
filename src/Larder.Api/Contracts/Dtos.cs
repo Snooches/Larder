@@ -21,7 +21,8 @@ public record ItemDto(
     string? Notes,
     int AgeDays,
     bool IsArchived,
-    int RestockAmount);
+    int RestockAmount,
+    bool HasBarcode);
 
 public record ItemDetailDto(ItemDto Item, IReadOnlyList<StockChangeDto> History);
 

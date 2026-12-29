@@ -98,7 +98,8 @@ filter pill under the search bar looks those up fresh against
 `state.categories` on every render. That means renaming or recolouring a
 category in Settings while its filter is active shows up immediately, and
 if the category gets deleted outright the filter silently clears itself
-next render instead of pointing at nothing.
+next render instead of pointing at nothing. Items without a barcode carry a
+small struck-through barcode that filters the same way; the two combine.
 
 **Tapping an item's title opens an edit view — the same form Add uses.**
 `state.editingId` tells `renderAdd()` to pre-fill from `state.items` and the

@@ -288,6 +288,7 @@ public static class ItemEndpoints
                 i.Notes,
                 i.ArchivedAt,
                 i.RestockAmount,
+                HasBarcode = i.Barcodes.Any(),
                 // Cast to int? so an item with no movements yet sums to NULL -> 0
                 // instead of throwing on the empty aggregate.
                 Quantity = i.Changes.Sum(c => (int?)c.Delta) ?? 0,
@@ -302,7 +303,8 @@ public static class ItemEndpoints
             r.Quantity, r.AddedOn, r.Notes,
             AgeDays: today.DayNumber - r.AddedOn.DayNumber,
             IsArchived: r.ArchivedAt is not null,
-            r.RestockAmount))];
+            r.RestockAmount,
+            r.HasBarcode))];
     }
 
     private static DateOnly Today() => DateOnly.FromDateTime(DateTime.Now);

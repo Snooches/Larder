@@ -221,12 +221,13 @@ main { padding: 16px; max-width: 720px; margin: 0 auto; }
 }
 .row-name:active { color: var(--accent-2); }
 
-.row-meta { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 7px; margin-top: 4px; flex-wrap: wrap; }
+.row-meta { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 4px; margin-top: 4px; }
 
 /* A <button> — tap to filter Stock down to this category. */
 .chip {
   display: inline-block; padding: 2px 9px; border-radius: 999px;
   font-size: 11.5px; font-weight: 650; color: #fff; white-space: nowrap;
+  min-width: 0; overflow: hidden; text-overflow: ellipsis;
   background: linear-gradient(160deg, var(--cat), color-mix(in srgb, var(--cat) 62%, #0d0906));
   border: 1px solid rgba(255, 255, 255, .18);
   box-shadow: 0 2px 8px -2px var(--cat), 0 1px 0 rgba(255, 255, 255, .22) inset;
@@ -235,12 +236,21 @@ main { padding: 16px; max-width: 720px; margin: 0 auto; }
 }
 .chip:active { filter: brightness(1.18); }
 
+/* Deliberately quiet: homemade things will never have a barcode, so this is a
+   hint, not a warning. Tap to list everything still without one. */
+.no-barcode {
+  display: grid; place-items: center; flex: none; padding: 5px;
+  border: 0; background: none; color: var(--muted); cursor: pointer;
+}
+.no-barcode svg { width: 16px; height: 16px; }
+.no-barcode:active { color: var(--accent-2); }
+
 /* The active-filter indicator, shown under the search bar. Same colour
    language as .chip so it's obviously the same category, just bigger and
    with its own remove control. */
 .filter-pill {
   display: inline-flex; align-items: center; gap: 8px;
-  padding: 6px 6px 6px 14px; margin-bottom: 10px; border-radius: 999px;
+  padding: 6px 6px 6px 14px; margin: 0 6px 10px 0; border-radius: 999px;
   background: linear-gradient(160deg, var(--cat), color-mix(in srgb, var(--cat) 62%, #0d0906));
   border: 1px solid rgba(255, 255, 255, .18);
   box-shadow: 0 2px 8px -2px var(--cat), 0 1px 0 rgba(255, 255, 255, .22) inset;

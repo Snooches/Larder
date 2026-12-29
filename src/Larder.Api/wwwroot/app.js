@@ -19,6 +19,8 @@ const state = {
   // recolour in Settings is reflected immediately and a deleted category
   // makes the filter self-clear instead of showing something broken.
   categoryFilter: null,
+  // Only items no barcode has been matched to yet. Combines with the category.
+  noBarcodeFilter: false,
   // The item id currently being edited, or null. renderAdd() reuses the same
   // form for both add and edit — when set, it pre-fills from state.items and
   // the submit handler PATCHes instead of POSTing.
@@ -231,6 +233,10 @@ function itemRow(item) {
         <button class="row-name" data-act="edit-item" data-id="${id}">${esc(item.name)}</button>
         <div class="row-meta">
           <button class="chip" data-act="filter-category" data-cat-id="${item.categoryId}">${esc(item.categoryName)}</button>
+          ${item.hasBarcode ? '' : `
+          <button class="no-barcode" data-act="filter-no-barcode" title="${esc(t('filter.noBarcode'))}" aria-label="${esc(t('filter.noBarcode'))}">
+            <svg aria-hidden="true"><use href="#no-barcode"/></svg>
+          </button>`}
         </div>
       </div>
       <div class="qty-col">
@@ -278,6 +284,7 @@ function renderStock() {
   const q = state.query.trim().toLowerCase();
   let items = state.items;
   if (activeCat) items = items.filter((i) => i.categoryId === activeCat.id);
+  if (state.noBarcodeFilter) items = items.filter((i) => !i.hasBarcode);
   if (q) items = items.filter((i) => i.name.toLowerCase().includes(q) || i.categoryName.toLowerCase().includes(q));
 
   // Scanning is the quick alternative to typing here, hence right beside it.
@@ -290,11 +297,13 @@ function renderStock() {
       </button>
     </div>`;
 
-  const filterPill = activeCat ? `
-    <div class="filter-pill" style="--cat:${esc(activeCat.colourHex)}">
-      <span>${esc(activeCat.name)}</span>
-      <button data-act="clear-category-filter" aria-label="${esc(t('filter.clear'))}">×</button>
-    </div>` : '';
+  const pill = (label, act, colour) => `
+    <div class="filter-pill" style="--cat:${esc(colour)}">
+      <span>${esc(label)}</span>
+      <button data-act="${act}" aria-label="${esc(t('filter.clear'))}">×</button>
+    </div>`;
+  const filterPill = (activeCat ? pill(activeCat.name, 'clear-category-filter', activeCat.colourHex) : '')
+    + (state.noBarcodeFilter ? pill(t('filter.noBarcode'), 'clear-no-barcode-filter', '#7d6a55') : '');
 
   if (!items.length) {
     return search + filterPill + `<div class="empty">${emptyIcon}${state.items.length
@@ -808,6 +817,15 @@ document.addEventListener('click', async (e) => {
     case 'filter-category':
       state.categoryFilter = Number(btn.dataset.catId);
       state.view = 'stock'; // the chip is on scanned items too, but only Stock can filter
+      render();
+      break;
+    case 'filter-no-barcode':
+      state.noBarcodeFilter = true;
+      state.view = 'stock';
+      render();
+      break;
+    case 'clear-no-barcode-filter':
+      state.noBarcodeFilter = false;
       render();
       break;
     case 'clear-category-filter':
